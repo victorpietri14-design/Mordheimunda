@@ -2248,6 +2248,16 @@ await test('[desktop] database can sleep: invites checked at most every 2 min, n
     api.playInvites=orig;window.cloudIsSignedIn=signed;return {first:first===1,throttled:second===1,again:third===2,idle,active,gap:PLAY_INVITES_GAP>=120000}});
   expect(Object.values(out).every(Boolean),'db sleep: '+JSON.stringify(out));
 });
+await test('[desktop] dice tables: roll button only on die tables, ranges, editor check; play tabs order + arrows',null,async page=>{
+  await seed(page);
+  const out=await page.evaluate(()=>{const v=[];for(let i=0;i<200;i++)v.push(diceTableRollValue('2D6'));const d66=diceTableRollValue('D66');
+    const ranges=diceRangeMatch('2-3',3)&&diceRangeMatch('4+',6)&&!diceRangeMatch('4+',3)&&diceRangeMatch('11–12',12)&&diceRangeMatch('1',1);
+    const ok=diceTablesCheck('[TABLE]\nD6|R\n1|a\n2-3|b\n4+|c\n[/TABLE]');const bad=diceTablesCheck('[TABLE]\nD6|R\n1|a\n2-3|b\n[/TABLE]\n[TABLE]\nItem|2D6\nSword|5+\n[/TABLE]');
+    const order=playTabOrder({});
+    return {range2d6:Math.min(...v)>=2&&Math.max(...v)<=12,d66:d66>=11&&d66<=66&&d66%10>=1&&d66%10<=6,ranges,ok:ok.length===1&&!ok[0].miss.length,bad:bad.length===1&&bad[0].miss.join()==='4,5,6',itemTableIgnored:bad.length===1,
+      firstNotCond:order[0]==='scenario',markup:/Table D6 reconnue|D6 table recognised/.test(diceTablesCheckMarkup('[TABLE]\nD6|R\n1-6|a\n[/TABLE]'))}});
+  expect(Object.values(out).every(Boolean),'dice tables: '+JSON.stringify(out));
+});
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
     state.customFighters=[{customFighterId:'dp-s',name:'Zorvak the Unbound',type:'Hired Sword',hiredSword:true,dramatis:true,cost:80,upkeep:0,max:1,profile:[5,4,4,4,3,2,4,1,8,7,7,7],ruleNames:[],skillAccess:{},magicAccess:{},defaultEquipment:[],hsChoices:[],hsFactions:[],hsExcluded:[],dpRules:[{name:'Gloomwalker',text:'Ignores difficult ground.'}]}];
