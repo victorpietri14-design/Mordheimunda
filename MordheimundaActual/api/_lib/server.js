@@ -1304,9 +1304,20 @@ function validateScenarioDefinition(body){
 const imgVersion=d=>crypto.createHash('sha1').update(d).digest('hex').slice(0,12);
 const sendDataImage=(res,d)=>{const m=/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(String(d||''));if(!m)return res.status(404).json({error:'NOT_FOUND'});res.setHeader('Content-Type',m[1]);res.setHeader('Cache-Control','public, max-age=31536000, s-maxage=31536000, immutable');res.send(Buffer.from(m[2],'base64'))};
 const lightScenario=s=>{if(typeof s.thumbnail==='string'&&s.thumbnail.startsWith('data:'))s.thumbnail=`/api/scenarios/${s.id}/thumb?v=${imgVersion(s.thumbnail)}`;return s};
+// V-STORYLOCK: a published scenario linked to a story episode that is still
+// locked (campaign › Camps & story) stays out of the public feed until the
+// GM opens one of its episodes (active or done). Admins get those through
+// /api/admin/scenarios/story-hidden.
+async function storyLockedScenarioIds(){const q=await pool.query("SELECT definition->'story' AS s FROM campaigns");const locked=new Set(),open=new Set();
+  q.rows.forEach(r=>{const arcs=Array.isArray(r.s?.arcs)?r.s.arcs:[];arcs.forEach(a=>(Array.isArray(a?.episodes)?a.episodes:[]).forEach(e=>{if(!e?.scenarioId)return;(e.state==='active'||e.state==='done'?open:locked).add(String(e.scenarioId))}))});
+  open.forEach(id=>locked.delete(id));return locked}
 app.get('/api/scenarios',requireDb,async(req,res,next)=>{
   // Public feed: published only, same semantics as /api/warbands/official.
-  try{const q=await pool.query("SELECT id,name,category,categories,status,definition,created_at,updated_at FROM scenarios WHERE status='published' ORDER BY created_at ASC");res.json({scenarios:q.rows.map(toScenario).map(lightScenario)})}catch(e){next(e)}
+  try{const q=await pool.query("SELECT id,name,category,categories,status,definition,created_at,updated_at FROM scenarios WHERE status='published' ORDER BY created_at ASC");let locked=new Set();try{locked=await storyLockedScenarioIds()}catch(e){}
+    res.json({scenarios:q.rows.filter(r=>!locked.has(String(r.id))).map(toScenario).map(lightScenario)})}catch(e){next(e)}
+});
+app.get('/api/admin/scenarios/story-hidden',requireDb,auth,requireAdmin,async(req,res,next)=>{
+  try{const locked=[...await storyLockedScenarioIds()];if(!locked.length)return res.json({scenarios:[]});const q=await pool.query("SELECT id,name,category,categories,status,definition,created_at,updated_at FROM scenarios WHERE status='published' AND id::text = ANY($1::text[]) ORDER BY created_at ASC",[locked]);res.json({scenarios:q.rows.map(toScenario).map(lightScenario).map(x=>({...x,storyHidden:true}))})}catch(e){next(e)}
 });
 app.get('/api/scenarios/:id/thumb',requireDb,async(req,res,next)=>{
   try{const q=await pool.query("SELECT definition->>'thumbnail' AS t FROM scenarios WHERE id=$1",[req.params.id]);if(!q.rowCount)return res.status(404).json({error:'NOT_FOUND'});sendDataImage(res,q.rows[0].t)}catch(e){next(e)}

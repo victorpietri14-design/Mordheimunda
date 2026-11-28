@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0920.0';
+const APP_BUILD='110.0921.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -4880,6 +4880,8 @@ async function loadScenarios(){
     const r=await window.MordheimundaAPI.scenarios();
     SCENARIOS_CACHE=Array.isArray(r?.scenarios)?r.scenarios:[];
   }catch(e){console.warn('Scenarios unavailable',e);}
+  // V-STORYLOCK: admins also see the story scenarios still hidden from players.
+  try{if(typeof isAdminSession==='function'&&isAdminSession()){const h=await window.MordheimundaAPI.adminStoryHiddenScenarios();const ids=new Set(SCENARIOS_CACHE.map(x=>x.id));(h?.scenarios||[]).forEach(x=>{if(!ids.has(x.id))SCENARIOS_CACHE.push(x)})}}catch(e){}
 }
 async function loadDeploymentMaps(){
   try{
@@ -10161,8 +10163,9 @@ function storyEpisodeMarkup(c,e){const en=siteLanguage==='en';if(!e)return '';
    ${e.noExplore!==false?`<small class="muted">${en?'No exploration roll after this game.':'Pas de jet d’exploration après cette partie.'}</small>`:''}</div>`}
 function openStoryEpisode(cid,eid){const c=campaignDetailCache.get(cid);const e=storyEpisodeById(c,eid);const en=siteLanguage==='en';if(!e)return;
   if(!e.state||e.state==='locked'){toast(en?'Coming soon':'Bientôt');return}
-  openModal(`${storyEpisodeMarkup(c,e)}<div class="modal-actions">${e.state==='active'?`<button type="button" class="button primary" onclick="closeModal();hubStoryStart('${jsq(c.id)}','${jsq(e.id)}')">${en?'Record a game of it':'Enregistrer une partie'}</button>`:''}<button type="button" class="button secondary" onclick="closeModal()">${en?'Close':'Fermer'}</button></div>`)}
-function hubStoryStart(cid,eid){const c=campaignDetailCache.get(cid);if(!c)return;currentHubId=cid;const d=hubBattleDraftFor(c);const e=storyEpisodeById(c,eid);d.ep=eid;if(e&&!d.scenario)d.scenario=e.scenario||e.name;setHubTab('battles')}
+  const scn=e.scenarioId?(SCENARIOS_CACHE||[]).find(x=>x.id===e.scenarioId):null;
+  openModal(`${storyEpisodeMarkup(c,e)}<div class="modal-actions">${scn?`<button type="button" class="button secondary" onclick="closeModal();navigateApp('/rules/scenarios/${encodeURIComponent(scn.id)}')">📜 ${en?'Read the scenario':'Lire le scénario'}</button>`:''}${e.state==='active'?`<button type="button" class="button primary" onclick="closeModal();hubStoryStart('${jsq(c.id)}','${jsq(e.id)}')">${en?'Record a game of it':'Enregistrer une partie'}</button>`:''}<button type="button" class="button secondary" onclick="closeModal()">${en?'Close':'Fermer'}</button></div>`)}
+function hubStoryStart(cid,eid){const c=campaignDetailCache.get(cid);if(!c)return;currentHubId=cid;const d=hubBattleDraftFor(c);const e=storyEpisodeById(c,eid);d.ep=eid;if(e&&!d.scenario){const sc=e.scenarioId?(SCENARIOS_CACHE||[]).find(x=>x.id===e.scenarioId):null;d.scenario=sc?.name||e.scenario||e.name}setHubTab('battles')}
 function hubStoryFormMarkup(c,d){const k=campsOf(c);if(!k)return '';const en=siteLanguage==='en';const act=storyEpisodes(c).filter(e=>e.state==='active');const cur=storyEpisodeById(c,d.ep);if(!act.length&&!cur)return '';
   const members=(c.members||[]).filter(m=>!m.leftAt);
   const sel=`<label class="custom-field"><span>${en?'Story game':'Partie d’histoire'}</span><select onchange="hubDraftSet('ep',this.value);render('campaignHub')"><option value="">${en?'No — normal game':'Non — partie normale'}</option>${act.map(e=>`<option value="${esc(e.id)}" ${d.ep===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>`;

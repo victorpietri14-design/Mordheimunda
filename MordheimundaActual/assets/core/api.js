@@ -133,6 +133,7 @@
      admin-only write. Same draft/published lifecycle as official warbands. */
   scenarios:()=>request('/api/scenarios'),
   adminListScenarios:()=>request('/api/admin/scenarios'),
+  adminStoryHiddenScenarios:()=>request('/api/admin/scenarios/story-hidden'),
   adminGetScenario:id=>request('/api/admin/scenarios/'+encodeURIComponent(id)),
   adminCreateScenario:p=>request('/api/admin/scenarios',{method:'POST',body:JSON.stringify(p)}),
   adminUpdateScenario:(id,p)=>request('/api/admin/scenarios/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify(p)}),
