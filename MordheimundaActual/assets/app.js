@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0918.0';
+const APP_BUILD='110.0920.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -3506,6 +3506,33 @@ function ruleItemsListMarkup(rows){
   // Items not found in the catalogue are simply not listed.
   return out;
 }
+// V-DICETABLE: in a game, a rules table whose first column is a die (D3, D6,
+// 2D6, D66…) gets a "Roll" button: the site rolls, lights the matching row and
+// keeps the roll in the game (shared with the opponent in a shared game).
+// Tapping a row marks a real-dice result by hand. Other tables are untouched.
+const DICE_TABLE_HEAD=/^(\d?)D(3|6|8|10|12|20|66)$/i;
+function diceTableRollValue(head){const m=String(head).trim().match(DICE_TABLE_HEAD);if(!m)return null;if(m[2]==='66')return (1+Math.floor(Math.random()*6))*10+1+Math.floor(Math.random()*6);const n=Number(m[1]||1),f=Number(m[2]);let t=0;for(let i=0;i<n;i++)t+=1+Math.floor(Math.random()*f);return t}
+function diceRangeMatch(cell,v){const s=String(cell||'').replace(/[–—]/g,'-').replace(/\s+/g,'').replace(/^\*/,'');let m;
+  if((m=s.match(/^(\d+)\+$/)))return v>=+m[1];if((m=s.match(/^(\d+)-$/)))return v<=+m[1];if((m=s.match(/^(\d+)-(\d+)$/)))return v>=+m[1]&&v<=+m[2];if(/^\d+$/.test(s))return v===+s;return false}
+function diceTableKey(wrap){return String(wrap.querySelector('thead')?.textContent||'').trim()+'|'+[...wrap.querySelectorAll('tbody tr')].map(tr=>tr.cells[0]?.textContent||'').join(',')}
+function diceTableShow(wrap,v,manual){const rows=[...wrap.querySelectorAll('tbody tr')];let hit=null;rows.forEach(tr=>{const on=v!=null&&(manual?tr===manual:diceRangeMatch(tr.cells[0]?.textContent,v));tr.classList.toggle('dice-hit',on);if(on)hit=tr});
+  const res=wrap.previousElementSibling?.querySelector('.dice-table-res');if(res){const txt=hit?[...hit.cells].slice(1).map(c=>c.textContent.trim()).join(' · '):'';res.innerHTML=v==null&&!manual?'':`<b class="dice-face">${manual?'✓':v}</b><span>${esc(txt||(siteLanguage==='en'?'No row for this result':'Aucune ligne pour ce résultat'))}</span>`}}
+function diceTableLog(ps,k,v,txt){ps.diceLog=Array.isArray(ps.diceLog)?ps.diceLog:[];ps.diceLog.push({k,v,txt:String(txt||'').slice(0,120),turn:(()=>{try{return tsTurn(ps).n}catch(e){return null}})(),ts:Date.now()});ps.diceLog=ps.diceLog.slice(-30);try{saveLocalOnly()}catch(e){}try{if(ps.shared)playShareAfterSave()}catch(e){}}
+function playDiceTableRoll(btn){const ps=state.playSession;const wrap=btn.closest('.dice-table-bar')?.nextElementSibling;if(!ps||!wrap)return;const head=wrap.querySelector('thead th')?.textContent||'';const v=diceTableRollValue(head);if(v==null)return;try{haptic(10)}catch(e){}
+  diceTableShow(wrap,v);const hit=wrap.querySelector('tr.dice-hit');diceTableLog(ps,diceTableKey(wrap),v,hit?[...hit.cells].slice(1).map(c=>c.textContent.trim()).join(' · '):'')}
+// Scenario editor check: each dice table, its die and the results it misses.
+function diceTablesCheck(text){const out=[];String(text||'').replace(/\[TABLE\]\s*\n([\s\S]*?)\n\s*\[\/TABLE\]/g,(m,body)=>{const rows=body.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>l.split('|').map(c=>c.trim()));const head=(rows[0]?.[0]||'').replace(/^\*/,'');const mm=head.match(DICE_TABLE_HEAD);if(!mm)return m;
+  let lo,hi;if(mm[2]==='66'){lo=11;hi=66}else{const n=Number(mm[1]||1);lo=n;hi=n*Number(mm[2])}const body2=rows.slice(1);const miss=[],dup=[];
+  for(let v=lo;v<=hi;v++){if(mm[2]==='66'&&(v%10<1||v%10>6))continue;const c=body2.filter(r=>diceRangeMatch(r[0],v)).length;if(!c)miss.push(v);else if(c>1)dup.push(v)}
+  out.push({die:head.toUpperCase(),rows:body2.length,miss,dup});return m});return out}
+function diceTablesCheckMarkup(text){const en=siteLanguage==='en';const list=diceTablesCheck(text);if(!list.length)return `<small class="muted">${en?'No table to roll yet: nothing extra shows in the game.':'Aucune table à lancer pour l’instant : rien de plus ne s’affiche en partie.'}</small>`;
+  const span=a=>a.length>8?`${a.slice(0,8).join(', ')}…`:a.join(', ');
+  return list.map(t=>!t.miss.length&&!t.dup.length?`<div class="se-dice-ok">✓ ${en?`${t.die} table recognised, ${t.rows} rows, every result covered.`:`Table ${t.die} reconnue, ${t.rows} lignes, tous les résultats couverts.`}</div>`:`<div class="se-dice-warn">⚠ ${en?`${t.die} table`:`Table ${t.die}`}${t.miss.length?(en?` · no row for: ${span(t.miss)}`:` · aucune ligne pour : ${span(t.miss)}`):''}${t.dup.length?(en?` · several rows for: ${span(t.dup)}`:` · plusieurs lignes pour : ${span(t.dup)}`):''}</div>`).join('')}
+function playDiceTablesSync(){const ps=state.playSession;if(!ps||location.pathname!==APP_ROUTES.playMode)return;const en=siteLanguage==='en';
+  document.querySelectorAll('#content .rule-table-wrap').forEach(wrap=>{if(wrap.dataset.dice)return;const head=(wrap.querySelector('thead th')?.textContent||'').trim();if(!DICE_TABLE_HEAD.test(head)||!wrap.querySelector('tbody tr'))return;wrap.dataset.dice='1';wrap.classList.add('dice-table');
+    const bar=document.createElement('div');bar.className='dice-table-bar';bar.innerHTML=`<button type="button" class="dice-table-btn" onclick="playDiceTableRoll(this)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8" cy="8" r="1.2" fill="currentColor"></circle><circle cx="12" cy="12" r="1.2" fill="currentColor"></circle><circle cx="16" cy="16" r="1.2" fill="currentColor"></circle></svg>${en?'Roll':'Lancer'} ${esc(head.toUpperCase())}</button><div class="dice-table-res" aria-live="polite"></div>`;wrap.before(bar);
+    const k=diceTableKey(wrap);wrap.querySelectorAll('tbody tr').forEach(tr=>{tr.tabIndex=0;tr.addEventListener('click',()=>{diceTableShow(wrap,null,tr);diceTableLog(ps,k,null,[...tr.cells].slice(1).map(c=>c.textContent.trim()).join(' · '))})});
+    const last=(ps.diceLog||[]).filter(e=>e.k===k).pop();if(last){if(last.v!=null)diceTableShow(wrap,last.v);else{const tr=[...wrap.querySelectorAll('tbody tr')].find(t=>[...t.cells].slice(1).map(c=>c.textContent.trim()).join(' · ')===last.txt);if(tr)diceTableShow(wrap,null,tr)}}})}
 function ruleTableMarkup(rows){
   if(!rows.length)return '';
   // V-SCENARIOLINK: a body cell that is exactly a published scenario's name
@@ -6933,7 +6960,7 @@ function applySiteLanguage(root){
 // only two moments the sidebar/static chrome actually needs re-translating.
 let i18nNeedsFullPass=true;
 function setSiteLanguage(v){siteLanguage=v==='fr'?'fr':'en';localStorage.setItem(SITE_LANGUAGE_KEY,siteLanguage);i18nNeedsFullPass=true;renderCurrentRoute();}
-function render(view='dashboard',opts={}){ensureFrRules();ensureRulesBook();try{view=playTempSheetCleanup(view)}catch(e){}setTimeout(()=>{try{playBackSync()}catch(e){}try{fighterNavSync()}catch(e){}},0);if(view!=='builder'&&historyDrawerOpen){historyDrawerOpen=false;try{syncHistoryDrawer(null)}catch(e){}}
+function render(view='dashboard',opts={}){ensureFrRules();ensureRulesBook();try{view=playTempSheetCleanup(view)}catch(e){}setTimeout(()=>{try{playBackSync()}catch(e){}try{fighterNavSync()}catch(e){}try{playNavSync()}catch(e){}try{playDiceTablesSync()}catch(e){}},0);if(view!=='builder'&&historyDrawerOpen){historyDrawerOpen=false;try{syncHistoryDrawer(null)}catch(e){}}
   const next=routeForView(view);
   if(opts.history!==false&&next!==appPath(location.pathname)){history.pushState({mordheimunda:true,view},'',next)}
   // A handful of search/filter fields call render() straight from their
@@ -7509,7 +7536,7 @@ function playStartScenarioWithBands(scenarioId,numBands){
   ps.tableSize=sizes[0];
   ps.numBands=Math.max(s.bandsMin||2,Math.min(s.bandsMax||6,numBands||s.bandsMin||2));
   playEnsureSlots(ps,ps.numBands);
-  state.playSession=ps;playCondTab='scenario';
+  state.playSession=ps;playCondTab=playTabOrder(ps)[0];
   save();
   closeModal();
   navigateApp(APP_ROUTES.playMode);
@@ -8219,7 +8246,7 @@ function playSessionMarkupTabs(){
   const en=siteLanguage==='en';const cut=playScnCut(html);if(cut<0)return html;
   let tab=playCondTab;if(tab==='conditions'&&!camp)tab='scenario';if(tab==='quests'&&!mine.length)tab='scenario';
   const qDone=ps.questKey?mine.reduce((n,r)=>n+(r.fighters||[]).reduce((m,x)=>m+(x.questRecord||[]).filter(e=>e.sessionKey===ps.questKey).length,0),0):0;
-  const tabs=`<div class="play-cond-tabs" role="tablist"><button type="button" role="tab" class="${tab==='scenario'?'on':''}" onclick="setPlayCondTab('scenario')">${en?'SCENARIO':'SCÉNARIO'}</button>${camp?`<button type="button" role="tab" class="${tab==='conditions'?'on':''}" onclick="setPlayCondTab('conditions')" style="--cc:${esc(campaignColor(camp))}">${esc((camp.name||'').split(/[—-]/)[0].trim().toUpperCase())} ${en?'CONDITIONS':'CONDITIONS'}${playConditions(ps).hazards.length?` · ${playConditions(ps).hazards.length}`:''}</button>`:''}<button type="button" role="tab" class="${tab==='fighters'?'on':''}" onclick="setPlayCondTab('fighters')">⚔ ${en?'FIGHTERS':'COMBATTANTS'}${(()=>{const n=playOwnRosters(ps).reduce((k,r)=>k+(playEngagedMap(ps)[r.id]?.picks||[]).length,0);return n?` · ${n}`:''})()}</button>${mine.length?`<button type="button" role="tab" class="${tab==='quests'?'on':''}" onclick="setPlayCondTab('quests')">${en?'XP & QUESTS':'XP & QUÊTES'}${qDone?` · ${qDone}`:''}</button>`:''}</div>`;
+  const tabs=`<div class="play-cond-tabs" role="tablist">${camp?`<button type="button" role="tab" class="${tab==='conditions'?'on':''}" onclick="setPlayCondTab('conditions')" style="--cc:${esc(campaignColor(camp))}">${esc((camp.name||'').split(/[—-]/)[0].trim().toUpperCase())} ${en?'CONDITIONS':'CONDITIONS'}${playConditions(ps).hazards.length?` · ${playConditions(ps).hazards.length}`:''}</button>`:''}<button type="button" role="tab" class="${tab==='scenario'?'on':''}" onclick="setPlayCondTab('scenario')">${en?'SCENARIO':'SCÉNARIO'}</button><button type="button" role="tab" class="${tab==='fighters'?'on':''}" onclick="setPlayCondTab('fighters')">⚔ ${en?'FIGHTERS':'COMBATTANTS'}${(()=>{const n=playOwnRosters(ps).reduce((k,r)=>k+(playEngagedMap(ps)[r.id]?.picks||[]).length,0);return n?` · ${n}`:''})()}</button>${mine.length?`<button type="button" role="tab" class="${tab==='quests'?'on':''}" onclick="setPlayCondTab('quests')">${en?'XP & QUESTS':'XP & QUÊTES'}${qDone?` · ${qDone}`:''}</button>`:''}</div>`;
   if(tab==='scenario')return html.slice(0,cut)+tabs+html.slice(cut);
   if(tab==='quests')return html.slice(0,cut)+tabs+playQuestsMarkup(ps,mine)+'</div>';
   if(tab==='fighters')return html.slice(0,cut)+tabs+playFightersMarkup(ps)+'</div>';
@@ -10370,7 +10397,7 @@ function playSharedMapImage(ps){const g=ps?.generated;if(!g||g.source!=='existin
   if(!DEPLOYMENT_MAPS_CACHE.length)loadDeploymentMaps().then(()=>{const cur=state.playSession;if(cur?.generated&&!cur.generated.image){const mm=find();if(mm){cur.generated.image=mm.image||'';saveLocalOnly();if(location.pathname===APP_ROUTES.playMode)render('playMode')}}}).catch(()=>{})}
 async function playShareCheck(force){
   const ps0=state.playSession;if(!ps0?.shared||!cloudIsSignedIn())return;const gid=ps0.shared.id;
-  if(!force&&(document.visibilityState!=='visible'||location.pathname!==APP_ROUTES.playMode||Date.now()-playShareLastCheck<12000))return;
+  if(!force&&(document.visibilityState!=='visible'||location.pathname!==APP_ROUTES.playMode||Date.now()-playShareLastCheck<12000||userIdleFor(10*60000)))return;
   playShareLastCheck=Date.now();const en=siteLanguage==='en';
   // save() may swap the state object while we wait: always work on the current session of this game
   const cur=()=>{const p=state.playSession;return p?.shared?.id===gid?p:null};
@@ -10410,12 +10437,24 @@ function playGuestDisable(html){return html.replace(/<(button|select|input|texta
 // a player waiting on one screen never saw them. Check every 45 s while the
 // site is visible and when coming back to it; a new one shows a short toast.
 let playInvitesSeen=null;
-setInterval(()=>{try{if(!document.hidden)loadPlayInvites(false)}catch(e){}},45000);
+// V-DBSLEEP: the database host bills (and on its free plan, caps) the hours
+// it is awake, and it falls asleep after 5 minutes without a request. The
+// invitation check used to run every 45 s on every open signed-in tab, so the
+// database never slept while anyone had the site open — even untouched, or
+// during a whole game with the screen kept on. Now it runs at most every
+// 2 minutes, only while the player has touched the page in the last 3
+// minutes, and never during a game in progress (invites only matter before
+// it). Opening the app, coming back to it and changing page still check.
+const PLAY_INVITES_GAP=120000,USER_IDLE_MS=180000;let userActiveAt=Date.now();
+['pointerdown','keydown','touchstart','wheel'].forEach(ev=>window.addEventListener(ev,()=>{userActiveAt=Date.now()},{passive:true,capture:true}));
+function userIdleFor(ms){return Date.now()-userActiveAt>ms}
+function inRunningGame(){return !!(state.playSession&&location.pathname===APP_ROUTES.playMode)}
+setInterval(()=>{try{if(!document.hidden&&!userIdleFor(USER_IDLE_MS)&&!inRunningGame())loadPlayInvites(false)}catch(e){}},30000);
 document.addEventListener('visibilitychange',()=>{try{if(!document.hidden)loadPlayInvites(true)}catch(e){}});
 function playInviteToast(list){const en=siteLanguage==='en';const fresh=(list||[]).filter(v=>v.status==='invited'&&!playInvitesHidden.has(v.id)&&!(playInvitesSeen||new Set()).has(v.id));if(playInvitesSeen===null){playInvitesSeen=new Set((list||[]).map(v=>v.id));return}(list||[]).forEach(v=>playInvitesSeen.add(v.id));
   if(fresh.length&&state.playSession?.shared?.id!==fresh[0].id)toast(`🎲 ${en?`${fresh[0].hostName} invites you to a game · Play`:`${fresh[0].hostName} t’invite à une partie · Jouer`}`,6000)}
 async function loadPlayInvites(force){
-  if(!cloudIsSignedIn())return;if(!force&&Date.now()-playInvitesAt<30000)return;playInvitesAt=Date.now();
+  if(!cloudIsSignedIn())return;if(!force&&Date.now()-playInvitesAt<PLAY_INVITES_GAP)return;playInvitesAt=Date.now();
   try{const r=await window.MordheimundaAPI.playInvites();const next=Array.isArray(r?.invites)?r.invites:[];try{playInviteToast(next)}catch(e){}const changed=JSON.stringify(next)!==JSON.stringify(playInvites);playInvites=next;if(changed){const p=location.pathname;if((p===APP_ROUTES.playMode&&!state.playSession)||/^\/campaigns(\/|$)/.test(p)||p==='/')renderCurrentRoute();else try{syncTabbar(parseAppRoute().view)}catch(e){}}}catch(e){}
 }
 function playInvitesMarkup(campaignId){
@@ -10428,7 +10467,7 @@ async function playJoinGame(id){
   const en=siteLanguage==='en';const cur=state.playSession;
   if(cur&&cur.shared?.id!==id&&!await siteConfirm(en?'Leave the game set up on this device to join this one?':'Quitter la partie en cours sur cet appareil pour rejoindre celle-ci ?'))return;
   try{const r=await window.MordheimundaAPI.playAction(id,'join');if(!r?.game)throw new Error('GAME_NOT_FOUND');if(cur?.shared?.role==='guest'&&cur.shared.id!==id)window.MordheimundaAPI.playAction(cur.shared.id,'leave').catch(()=>{});
-    playApplyShared(r.game);playCondTab='scenario';playInvitesAt=0;navigateApp(APP_ROUTES.playMode);render('playMode')}
+    playApplyShared(r.game);playCondTab=playTabOrder(state.playSession)[0];playInvitesAt=0;navigateApp(APP_ROUTES.playMode);render('playMode')}
   catch(e){toast(e?.message==='GAME_NOT_FOUND'?(en?'This game no longer exists':'Cette partie n’existe plus'):authError(e,en));playInvitesAt=0;loadPlayInvites(true)}
 }
 async function playDeclineGame(id){try{await window.MordheimundaAPI.playAction(id,'decline')}catch(e){}playInvites=(playInvites||[]).filter(v=>v.id!==id);renderCurrentRoute()}
@@ -10762,12 +10801,20 @@ function playBackSync(){
   btn.textContent=siteLanguage==='en'?'← Back to the game':'← Retour à la partie';
 }
 function playJumpCard(id){if(!id)return;const el=document.getElementById(id);if(!el)return;el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.add('fighter-card-jump-highlight');setTimeout(()=>el.classList.remove('fighter-card-jump-highlight'),1400)}
-// --- phone: swipe left / right moves between the game's tabs
-function playTabOrder(ps){const t=['scenario'];if(ps&&playConditionsCampaign(ps))t.push('conditions');t.push('fighters');if(ps&&playQuestRosters(ps).length)t.push('quests');return t}
-(()=>{let sx=0,sy=0,st=0,ok=false;
- document.addEventListener('touchstart',e=>{ok=false;if(location.pathname!==APP_ROUTES.playMode||!state.playSession||!$('#modal')?.classList.contains('hidden')||e.touches.length!==1)return;if(e.target.closest?.('input,select,textarea,.pool-row-stats,.ud-table-wrap,.profile-scroll,[data-noswipe]'))return;ok=true;sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now()},{passive:true});
- document.addEventListener('touchend',e=>{if(!ok)return;ok=false;const t=e.changedTouches[0];const dx=t.clientX-sx,dy=t.clientY-sy;if(Date.now()-st>700||Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*0.6)return;const order=playTabOrder(state.playSession);const i=Math.max(0,order.indexOf(playCondTab));const j=i+(dx<0?1:-1);if(j<0||j>=order.length)return;setPlayCondTab(order[j]);window.scrollTo({top:0,behavior:'smooth'})},{passive:true});
-})();
+// V-PLAYNAV: the game's tabs in play order — campaign conditions (rolled at
+// the start), scenario, fighters, XP & quests — moved through with two
+// arrows at the bottom (like a fighter's sheet) instead of a swipe, with the
+// position badge for 1 s.
+function playTabOrder(ps){const t=[];if(ps&&playConditionsCampaign(ps))t.push('conditions');t.push('scenario','fighters');if(ps&&playQuestRosters(ps).length)t.push('quests');return t}
+function playTabLabel(k){const en=siteLanguage==='en';return {conditions:en?'Conditions':'Conditions',scenario:en?'Scenario':'Scénario',fighters:en?'Fighters':'Combattants',quests:en?'XP & quests':'XP & quêtes'}[k]||k}
+let playNavBadgeT=null;
+function playNavGo(d){const ps=state.playSession;if(!ps)return;const order=playTabOrder(ps);const i=Math.max(0,order.indexOf(playCondTab));const j=i+d;if(j<0||j>=order.length)return;try{haptic(8)}catch(e){}setPlayCondTab(order[j]);window.scrollTo({top:0});
+  let b=document.getElementById('playNavBadge');if(!b){b=document.createElement('div');b.id='playNavBadge';b.className='fighter-nav-badge print-hide';document.body.appendChild(b)}
+  b.innerHTML=`<b>${j+1}/${order.length}</b><span>${esc(playTabLabel(order[j]))}</span>`;b.classList.remove('out');b.classList.add('in');clearTimeout(playNavBadgeT);playNavBadgeT=setTimeout(()=>{b.classList.remove('in');b.classList.add('out')},1000)}
+function playNavSync(){let el=document.getElementById('playNav');const ps=state.playSession;const on=ps&&location.pathname===APP_ROUTES.playMode&&!!document.querySelector('.play-cond-tabs');const order=on?playTabOrder(ps):[];
+  if(!on||order.length<2){if(el)el.remove();document.getElementById('playNavBadge')?.remove();return}const en=siteLanguage==='en';const i=Math.max(0,order.indexOf(playCondTab));
+  if(!el){el=document.createElement('div');el.id='playNav';el.className='fighter-nav play-nav print-hide';document.body.appendChild(el)}
+  el.innerHTML=`${i>0?`<button type="button" class="fn-btn fn-prev" aria-label="${en?'Previous tab':'Onglet précédent'} : ${esc(playTabLabel(order[i-1]))}" onclick="playNavGo(-1)">‹</button>`:''}${i<order.length-1?`<button type="button" class="fn-btn fn-next" aria-label="${en?'Next tab':'Onglet suivant'} : ${esc(playTabLabel(order[i+1]))}" onclick="playNavGo(1)">›</button>`:''}`}
 // V-TABBAR: same swipe on a warband's own page (Bande / Règles / Réserve /
 // Post-bataille / Campagne). Only on /warbands/<id>, so it never overlaps the
 // Play Mode swipe above; areas that scroll sideways keep their own gesture.

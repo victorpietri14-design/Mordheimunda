@@ -6716,3 +6716,17 @@ body:has(#fighterNav) #content{padding-bottom:72px}
 .pb-story-toggle input{width:20px;height:20px;margin-top:2px;flex:none}
 .pb-story-toggle small{display:block;opacity:.75;font-size:12px;line-height:1.4;margin-top:2px}
 .pb-story-note{border:1px dashed var(--line);border-radius:10px;padding:9px 12px;font-size:13px;line-height:1.45;margin:0 0 10px}
+/* V-DICETABLE / V-PLAYNAV */
+.dice-table-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 6px}
+.dice-table-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 12px;border-radius:10px;border:1px solid var(--accent);background:transparent;color:var(--accent);font:700 13px 'IBM Plex Sans',sans-serif;cursor:pointer}
+.dice-table-btn:active{transform:scale(.97)}
+.dice-table-res{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.35}
+.dice-table-res:empty{display:none}
+.dice-face{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:8px;background:#f2f2ee!important;color:#0c0c0c!important;-webkit-text-fill-color:#0c0c0c;font:800 16px 'IBM Plex Sans',sans-serif}
+.dice-table tbody tr{cursor:pointer}
+.dice-table tbody tr.dice-hit td{background:color-mix(in srgb,var(--accent) 16%,transparent);font-weight:600}
+.dice-table tbody tr.dice-hit td:first-child{box-shadow:inset 3px 0 0 var(--accent);color:var(--accent)}
+.se-dice-help{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.se-dice-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.se-dice-ok{font-size:12.5px;color:var(--accent)}
+.se-dice-warn{font-size:12.5px;color:#f0c060}
