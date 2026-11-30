@@ -2266,11 +2266,12 @@ await test('[desktop] camps: a sub-faction can have its own camp, else the base 
     const opts=campFactionOptions();const listed=opts.some(o=>o.id==='zz-sub'&&o.parent===base.id);
     const baseCamp=rosterCampId(c,raw);raw.activeSupplements=['zzpack'];const subCamp=rosterCampId(c,raw);
     c.definition.camps.list[1].factions=[];const inherit=rosterCampId(c,raw);const neutral=campNeutralNames(c).includes('Zz Sub');
+    c.definition.camps.neutral=['zz-sub'];const forced=rosterCampId(c,raw)==='';const forcedListed=campNeutralNames(c).includes('Zz Sub');raw.campaignCamp='b';const forcedChoose=rosterCampId(c,raw)==='b';delete raw.campaignCamp;delete c.definition.camps.neutral;
     delete raw.activeSupplements;D.factions=D.factions.filter(f=>f.id!=='zz-sub');
     state.customWarbands=[...(state.customWarbands||[]),{id:'zzcw',name:'Zz Coast',supplementOfFactionId:base.id}];
     const cwListed=campFactionOptions().some(o=>o.id==='custom-warband-zzcw'&&o.parent===base.id);const cwr={id:'cwr',name:'C',customWarbandId:'zzcw',fighters:[]};c.definition.camps.list[1].factions=[];const cwInherit=rosterCampId(c,cwr);
     c.definition.camps.list[1].factions=['custom-warband-zzcw'];const cwOwn=rosterCampId(c,cwr);state.customWarbands=state.customWarbands.filter(x=>x.id!=='zzcw');
-    return {listed,baseCamp:baseCamp==='a',subCamp:subCamp==='b',inherit:inherit==='a',notNeutral:!neutral,cwListed,cwInherit:cwInherit==='a',cwOwn:cwOwn==='b'}});
+    return {listed,baseCamp:baseCamp==='a',subCamp:subCamp==='b',inherit:inherit==='a',notNeutral:!neutral,cwListed,cwInherit:cwInherit==='a',cwOwn:cwOwn==='b',forced,forcedListed,forcedChoose}});
   expect(Object.values(out).every(Boolean),'camp subs: '+JSON.stringify(out));
 });
 await test('[desktop] acts: act state drives its scenarios, per-act score, close with winner, outcome + act rules + NPCs in the next act',null,async page=>{
@@ -2286,12 +2287,12 @@ await test('[desktop] acts: act state drives its scenarios, per-act score, close
     const eps=storyEpisodes(c);const st1=eps.find(e=>e.id==='e1').state,st2=eps.find(e=>e.id==='e2').state;
     const s1=storyActScore(c,'a1').tot,s2=storyActScore(c,'a2').tot;const cur=storyActCurrent(c).id;const prev=storyActPrevOutcome(c,storyActById(c,'a2'));
     const hit=storyActForScenario('s2');const ps=blankPlaySession();ps.scenarioId='s2';const onpc=window.scenarioNpcMarkup;let seenNpcs=null;window.scenarioNpcMarkup=(sc)=>{seenNpcs=sc.npcs;return ''};const secs=scenarioSections(SCENARIOS_CACHE.find(x=>x.id==='s2'),true,'',{ps});window.scenarioNpcMarkup=onpc;const html=secs.map(x=>x.title+x.body).join('');
-    const panel=campBalanceMarkup(c);const notInAct1=storyActForScenario('s1');
+    const panel=campBalanceMarkup(c);const notInAct1=storyActForScenario('s1');openStoryAct('c-act','a2');const sheet=document.getElementById('modal')?.innerHTML||'';closeModal();
     await openCampsEditor('c-act');const ed=!!document.querySelector('#campsEd textarea');campsEdCloseAct(1);const closeUi=/Close the act|Clôturer l’acte/.test(document.getElementById('campsEd').innerHTML);campsEdClose();
     campaignDetailCache.delete('c-act');campaignBattlesCache.delete('c-act');SCENARIOS_CACHE=SCENARIOS_CACHE.filter(x=>!['s1','s2'].includes(x.id));
     return {states:st1==='done'&&st2==='active',score1:s1.j===3&&s1.v===1,score2:s2.v===2&&s2.j===0,cur:cur==='a2',prev:prev?.camp?.id==='j'&&/Jade/.test(prev.text)&&!!prev.npcs,
       play:!!hit&&/Jade steles heal/.test(html)&&/Explosions each turn/.test(html)&&/Vespacci/.test(html),npcs:seenNpcs?.list?.[0]?.id==='kroxi',
-      panel:/Act Two/.test(panel)&&/The war/.test(panel)&&/Skink Priest/.test(panel)&&/\?\?\?/.test(panel),onlyActive:!notInAct1,ed,closeUi}});
+      panel:/Act Two/.test(panel)&&/The war/.test(panel)&&/Skink Priest/.test(panel)&&/\?\?\?/.test(panel),onlyActive:!notInAct1,ed,closeUi,sheet:/Skink Priest/.test(sheet)&&/rules\/scenarios\/s2/.test(sheet)}});
   expect(Object.values(out).every(Boolean),'acts: '+JSON.stringify(out));
 });
 await test('[server] act outcomes stay hidden from players until the act is closed, then only the winner\'s',null,async page=>{

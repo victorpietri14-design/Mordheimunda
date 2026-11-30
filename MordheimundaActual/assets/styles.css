@@ -6753,3 +6753,5 @@ body:has(#fighterNav) #content{padding-bottom:72px}
 .camps-ed-actn{white-space:nowrap}
 .camps-ed-close{border:2px solid var(--accent);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
 .camps-ed-win{display:flex;gap:10px;align-items:center;min-height:44px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--camp) 55%,var(--line));border-radius:8px;cursor:pointer}
+.act-scn-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.act-scn-row small{display:block;opacity:.8;font-size:12px}
