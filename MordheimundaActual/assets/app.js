@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0924.0';
+const APP_BUILD='110.0925.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -10059,7 +10059,7 @@ function campaignRulesSummary(c,r){
   (d.settlements||[]).forEach(st=>{const l=settlementBannedItems(st);if(l.length)out.banned.push({where:st.name||'',items:l})});
   const m=campaignMarketCache.get(c.id);
   if(m?.stock){let pool=null;try{pool=campaignItemPool()}catch(e){}const f=r?faction(r):null;let total=0,ok=0;
-    Object.keys(m.stock).forEach(k=>{const w=pool?.get(k);if(!w||!isCreatureItem(w))return;const fs=Array.isArray(w.factions)?w.factions:[];if(!fs.length)return;total++;if(f&&creatureAvailableFor(w,f))ok++;out.reserved.push({name:w.name,who:fs.map(campaignFactionName)})});
+    Object.keys(m.stock).forEach(k=>{const w=pool?.get(k);if(!w||!isCreatureItem(w))return;const fs=Array.isArray(w.factions)?w.factions:[];if(!fs.length)return;total++;if(f&&creatureAvailableFor(w,f))ok++;out.reserved.push({name:w.name,who:fs.map(campaignFactionName).filter(n=>!/^(official-|custom-warband-)|^[0-9a-f-]{20,}$/i.test(n))})});
     if(r&&total)out.canBuy={ok,total}}
   campaignMechanicsList(c).filter(x=>x.on&&!['🐎','🏪','🏆'].includes(x.icon)).forEach(x=>out.mech.push(x));
   if(r&&lim>0){const n=rosterMountCount(r);if(n>lim)out.alerts.push({k:'mounts',n,lim})}
@@ -10120,9 +10120,12 @@ function campFixedFor(c,fid){return fid?(campsOf(c)?.list||[]).find(x=>(x.factio
 // V-CAMPSUBS: a camp can list a sub-faction (a supplement such as Lahmia or
 // Clan Skryre) on its own. A warband playing a sub-faction takes that
 // sub-faction's camp first, else its base faction's camp, else it is neutral.
-function campFactionOptions(){const subs=(D.factions||[]).filter(f=>f&&f.packId&&f.baseFactionId);const out=[];
-  campaignFactionOptions().forEach(o=>{out.push(o);subs.filter(f=>f.baseFactionId===o.id).sort((a,b)=>String(a.displayName||'').localeCompare(String(b.displayName||''))).forEach(f=>out.push({id:f.id,name:f.displayName||f.name||f.id,parent:o.id,parentName:o.name}))});return out}
-function rosterCampFactionIds(r){const ids=[];try{const f=faction(r);if(f?.id&&f.packId)ids.push(f.id)}catch(e){}ids.push(rosterCampaignFactionId(r));return ids.filter(Boolean)}
+function campFactionOptions(){const subs=(D.factions||[]).filter(f=>f&&f.packId&&f.baseFactionId).map(f=>({id:f.id,name:f.displayName||f.name||f.id,base:f.baseFactionId}));
+  // custom warbands built as a supplement of a base faction sit under it too
+  const cwSub=new Map();customWarbandList().forEach(cw=>{if(cw?.supplementOfFactionId)cwSub.set('custom-warband-'+cw.id,cw.supplementOfFactionId)});
+  cwSub.forEach((base,id)=>{const cw=customWarbandById(id.slice('custom-warband-'.length));subs.push({id,name:(cw?.name||id)+' (Custom)',base})});
+  const out=[];campaignFactionOptions().filter(o=>!cwSub.has(o.id)).forEach(o=>{out.push(o);subs.filter(f=>f.base===o.id).sort((a,b)=>String(a.name).localeCompare(String(b.name))).forEach(f=>out.push({id:f.id,name:f.name,parent:o.id,parentName:o.name}))});return out}
+function rosterCampFactionIds(r){const ids=[];try{const f=faction(r);if(f?.id&&f.packId)ids.push(f.id)}catch(e){}ids.push(rosterCampaignFactionId(r));try{if(r?.customWarbandId){const cw=customWarbandById(r.customWarbandId);if(cw?.supplementOfFactionId)ids.push(cw.supplementOfFactionId)}}catch(e){}return [...new Set(ids.filter(Boolean))]}
 function rosterFixedCamp(c,r){for(const id of rosterCampFactionIds(r)){const k=campFixedFor(c,id);if(k)return k}return null}
 function rosterCampId(c,r){if(!campsOf(c)||!r)return '';const fx=rosterFixedCamp(c,r);if(fx)return fx.id;return campById(c,r.campaignCamp)?r.campaignCamp:''}
 function memberCampId(c,m){const own=(state.rosters||[]).find(x=>x.id===m.rosterId);if(own)return rosterCampId(c,own);return campById(c,m.stats?.camp)?m.stats.camp:''}
@@ -10177,7 +10180,7 @@ function campStoryMarkup(c,r,admin){const k=campsOf(c);const en=siteLanguage==='
   const pro=String(k.prologue||'').trim();const neutral=campNeutralNames(c);
   return `<section class="hub-panel camp-story"><div class="hub-panel-head"><h2>${en?'The camps':'Les camps'}</h2>${edit}</div>
    ${pro?`<details class="camp-prologue"><summary><span class="micro-label">${en?'PROLOGUE':'PROLOGUE'}</span><span class="camp-pro-short">${esc(pro.slice(0,180))}${pro.length>180?'…':''}</span><b class="camp-pro-more">${en?'Read the whole prologue':'Lire tout le prologue'}</b></summary><div class="camp-pro-full">${esc(pro).replace(/\n/g,'<br>')}</div></details>`:''}
-   ${k.list.map(x=>`<article class="camp-card" style="--camp:${esc(x.color||'#888')}"><div class="camp-card-head"><span class="camp-dot"></span><b>${esc(x.name)}</b><small>${counts[x.id]||0} ${en?'warband(s)':'bande(s)'}</small></div>${x.text?`<p>${esc(x.text)}</p>`:''}<small class="camp-facs">${esc((x.factions||[]).map(id=>opts.get(id)||id).join(', '))}</small></article>`).join('')}
+   ${k.list.map(x=>`<article class="camp-card" style="--camp:${esc(x.color||'#888')}"><div class="camp-card-head"><span class="camp-dot"></span><b>${esc(x.name)}</b><small>${counts[x.id]||0} ${en?'warband(s)':'bande(s)'}</small></div>${x.text?`<p>${esc(x.text)}</p>`:''}<small class="camp-facs">${esc((x.factions||[]).map(id=>opts.get(id)).filter(Boolean).join(', '))}</small></article>`).join('')}
    ${neutral.length?`<article class="camp-card neutral"><div class="camp-card-head"><span class="camp-dot"></span><b>${en?'Neutrals':'Neutres'}</b><small>${en?'choose their camp':'choisissent leur camp'}</small></div><small class="camp-facs">${esc(neutral.join(', '))}</small></article>`:''}
    ${campChoiceMarkup(c,r)}</section>`}
 function storyStateIcon(st){return st==='done'?'✓':st==='active'?'◉':'🔒'}
