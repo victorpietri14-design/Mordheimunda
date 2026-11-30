@@ -2267,7 +2267,10 @@ await test('[desktop] camps: a sub-faction can have its own camp, else the base 
     const baseCamp=rosterCampId(c,raw);raw.activeSupplements=['zzpack'];const subCamp=rosterCampId(c,raw);
     c.definition.camps.list[1].factions=[];const inherit=rosterCampId(c,raw);const neutral=campNeutralNames(c).includes('Zz Sub');
     delete raw.activeSupplements;D.factions=D.factions.filter(f=>f.id!=='zz-sub');
-    return {listed,baseCamp:baseCamp==='a',subCamp:subCamp==='b',inherit:inherit==='a',notNeutral:!neutral}});
+    state.customWarbands=[...(state.customWarbands||[]),{id:'zzcw',name:'Zz Coast',supplementOfFactionId:base.id}];
+    const cwListed=campFactionOptions().some(o=>o.id==='custom-warband-zzcw'&&o.parent===base.id);const cwr={id:'cwr',name:'C',customWarbandId:'zzcw',fighters:[]};c.definition.camps.list[1].factions=[];const cwInherit=rosterCampId(c,cwr);
+    c.definition.camps.list[1].factions=['custom-warband-zzcw'];const cwOwn=rosterCampId(c,cwr);state.customWarbands=state.customWarbands.filter(x=>x.id!=='zzcw');
+    return {listed,baseCamp:baseCamp==='a',subCamp:subCamp==='b',inherit:inherit==='a',notNeutral:!neutral,cwListed,cwInherit:cwInherit==='a',cwOwn:cwOwn==='b'}});
   expect(Object.values(out).every(Boolean),'camp subs: '+JSON.stringify(out));
 });
 await test('[desktop] acts: act state drives its scenarios, per-act score, close with winner, outcome + act rules + NPCs in the next act',null,async page=>{
