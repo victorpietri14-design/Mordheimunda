@@ -1402,14 +1402,20 @@ function validateCampaign(body){
   if(Buffer.byteLength(payload)>2*1024*1024)return {error:'DATA_TOO_LARGE'};
   return {name,color,payload};
 }
+// V-ACTSECRET: the outcomes of an act (what happens if each camp wins) stay
+// on the server until the GM closes the act; then only the winner's outcome
+// is sent to players. Admin routes keep the full definition.
+function publicCampaignDefinition(def){const d=def&&typeof def==='object'?def:{};const arcs=Array.isArray(d.story?.arcs)?d.story.arcs:null;if(!arcs)return d;
+  return {...d,story:{...d.story,arcs:arcs.map(a=>{if(!a||typeof a!=='object')return a;const {outcomes,...rest}=a;const done=a.state==='done'&&a.winner&&outcomes&&outcomes[a.winner];return done?{...rest,outcomes:{[a.winner]:outcomes[a.winner]}}:rest})}}}
+const toPublicCampaign=(row,members)=>({...toCampaign(row,members),definition:publicCampaignDefinition(row.definition||{}),joinCode:undefined});
 const toCampaign=(row,members)=>({id:row.id,name:row.name,color:row.color,status:row.status,joinCode:row.join_code,definition:row.definition||{},createdAt:row.created_at,updatedAt:row.updated_at,...(members?{members}:{})});
 const toMember=r=>({rosterId:r.roster_id,userId:r.user_id,username:r.username||'',rosterName:r.roster_name,faction:r.faction,stats:r.stats||{},joinedAt:r.joined_at,leftAt:r.left_at});
 async function campaignMembers(id){const q=await pool.query('SELECT m.*,u.username FROM campaign_members m LEFT JOIN users u ON u.id=m.user_id WHERE m.campaign_id=$1 ORDER BY m.joined_at ASC',[id]);return q.rows.map(toMember)}
 app.get('/api/campaigns',requireDb,async(req,res,next)=>{
-  try{const q=await pool.query("SELECT c.*,(SELECT COUNT(*) FROM campaign_members m WHERE m.campaign_id=c.id AND m.left_at IS NULL)::int AS member_count FROM campaigns c WHERE status='published' ORDER BY created_at ASC");res.json({campaigns:q.rows.map(r=>({...toCampaign(r),joinCode:undefined,memberCount:r.member_count}))})}catch(e){next(e)}
+  try{const q=await pool.query("SELECT c.*,(SELECT COUNT(*) FROM campaign_members m WHERE m.campaign_id=c.id AND m.left_at IS NULL)::int AS member_count FROM campaigns c WHERE status='published' ORDER BY created_at ASC");res.json({campaigns:q.rows.map(r=>({...toPublicCampaign(r),memberCount:r.member_count}))})}catch(e){next(e)}
 });
 app.get('/api/campaigns/:id',requireDb,async(req,res,next)=>{
-  try{const q=await pool.query("SELECT * FROM campaigns WHERE id=$1 AND status='published'",[req.params.id]);if(!q.rowCount)return res.status(404).json({error:'NOT_FOUND'});res.json({campaign:{...toCampaign(q.rows[0],await campaignMembers(req.params.id)),joinCode:undefined}})}catch(e){next(e)}
+  try{const q=await pool.query("SELECT * FROM campaigns WHERE id=$1 AND status='published'",[req.params.id]);if(!q.rowCount)return res.status(404).json({error:'NOT_FOUND'});res.json({campaign:toPublicCampaign(q.rows[0],await campaignMembers(req.params.id))})}catch(e){next(e)}
 });
 // The signed-in player's entries (and the campaigns they are in).
 app.get('/api/account/campaigns',requireDb,auth,async(req,res,next)=>{

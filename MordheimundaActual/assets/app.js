@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0925.0';
+const APP_BUILD='110.0926.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -10306,7 +10306,7 @@ let campMapEd=null;
 function campMapPct(stage,ev){const r=stage.getBoundingClientRect();const cl=v=>Math.round(Math.max(0,Math.min(100,v))*100)/100;return {x:cl((ev.clientX-r.left)/r.width*100),y:cl((ev.clientY-r.top)/r.height*100)}}
 function campMapReadFile(file){return new Promise((ok,ko)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result||''));fr.onerror=()=>ko(fr.error);fr.readAsDataURL(file)})}
 function campMapImgSize(src){return new Promise(ok=>{const i=new Image();i.onload=()=>ok({w:i.naturalWidth,h:i.naturalHeight});i.onerror=()=>ok(null);i.src=src})}
-async function campMapSaveDef(cid,mutate){const en=siteLanguage==='en';const c=campaignDetailCache.get(cid);if(!c||c.missing)return false;const def=JSON.parse(JSON.stringify(c.definition||{}));mutate(def);
+async function campMapSaveDef(cid,mutate){const en=siteLanguage==='en';const c=campaignDetailCache.get(cid);if(!c||c.missing)return false;const def=JSON.parse(JSON.stringify(await campaignFullDefinition(cid,c.definition)));mutate(def);
   try{const res=await window.MordheimundaAPI.adminUpdateCampaign(cid,{name:c.name,color:c.color,definition:def});campaignDetailCache.set(cid,{...c,...(res?.campaign||{}),definition:res?.campaign?.definition||def,members:c.members});campaignsCache=null;campaignListStale=true;return true}
   catch(e){toast(authError(e,en));return false}}
 // --- market
@@ -12124,9 +12124,13 @@ function campaignActiveMarkup(c){
 async function campaignDetailEnsure(id){let c=campaignDetailCache.get(id);if(c&&!c.missing)return c;
   try{c=(isAdminSession()?(await window.MordheimundaAPI.adminCampaign(id))?.campaign:null)||(await window.MordheimundaAPI.campaign(id))?.campaign||null}catch(e){c=null}
   if(c){campaignDetailCache.set(id,c);try{campaignDetailFresh.add(id)}catch(e){}}return c}
+// V-ACTSECRET: players get a campaign without the acts' hidden outcomes, so
+// every admin save starts from the full definition fetched from the admin
+// route — never from a possibly trimmed copy — or it would erase them.
+async function campaignFullDefinition(id,fallback){try{const full=(await window.MordheimundaAPI.adminCampaign(id))?.campaign;if(full&&full.definition&&typeof full.definition==='object')return full.definition}catch(e){}return fallback||{}}
 async function saveCampaignDefinition(id,mutate){
   const en=siteLanguage==='en';const c=await campaignDetailEnsure(id);if(!c){toast(en?'Could not load the campaign':'Impossible de charger la campagne');return false}
-  const def=JSON.parse(JSON.stringify(c.definition||{}));mutate(def);
+  const def=JSON.parse(JSON.stringify(await campaignFullDefinition(id,c.definition)));mutate(def);
   try{const res=await window.MordheimundaAPI.adminUpdateCampaign(id,{name:c.name,color:c.color,definition:def});campaignDetailCache.set(id,{...c,...(res?.campaign||{}),definition:res?.campaign?.definition||def,members:c.members});campaignsCache=null;campaignListStale=true;
     // V-STAYPUT: an artifact (or any campaign content) edited from Rules ›
     // Reference or Custom redraws that page, instead of jumping to the campaign.
