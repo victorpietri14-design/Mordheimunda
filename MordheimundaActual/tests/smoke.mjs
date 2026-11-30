@@ -2258,6 +2258,18 @@ await test('[desktop] dice tables: roll button only on die tables, ranges, edito
       firstNotCond:order[0]==='scenario',markup:/Table D6 reconnue|D6 table recognised/.test(diceTablesCheckMarkup('[TABLE]\nD6|R\n1-6|a\n[/TABLE]'))}});
   expect(Object.values(out).every(Boolean),'dice tables: '+JSON.stringify(out));
 });
+await test('[desktop] camps: a sub-faction can have its own camp, else the base faction camp applies',null,async page=>{
+  await seed(page);
+  const out=await page.evaluate(()=>{const raw=rawActiveRoster();const base=faction(activeRoster());
+    const sub={...base,id:'zz-sub',packId:'zzpack',baseFactionId:base.id,displayName:'Zz Sub',__official:true};D.factions.push(sub);
+    const c={id:'c-sub',name:'L',members:[],definition:{camps:{on:true,list:[{id:'a',name:'A',factions:[base.id]},{id:'b',name:'B',factions:['zz-sub']}]}}};
+    const opts=campFactionOptions();const listed=opts.some(o=>o.id==='zz-sub'&&o.parent===base.id);
+    const baseCamp=rosterCampId(c,raw);raw.activeSupplements=['zzpack'];const subCamp=rosterCampId(c,raw);
+    c.definition.camps.list[1].factions=[];const inherit=rosterCampId(c,raw);const neutral=campNeutralNames(c).includes('Zz Sub');
+    delete raw.activeSupplements;D.factions=D.factions.filter(f=>f.id!=='zz-sub');
+    return {listed,baseCamp:baseCamp==='a',subCamp:subCamp==='b',inherit:inherit==='a',notNeutral:!neutral}});
+  expect(Object.values(out).every(Boolean),'camp subs: '+JSON.stringify(out));
+});
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
     state.customFighters=[{customFighterId:'dp-s',name:'Zorvak the Unbound',type:'Hired Sword',hiredSword:true,dramatis:true,cost:80,upkeep:0,max:1,profile:[5,4,4,4,3,2,4,1,8,7,7,7],ruleNames:[],skillAccess:{},magicAccess:{},defaultEquipment:[],hsChoices:[],hsFactions:[],hsExcluded:[],dpRules:[{name:'Gloomwalker',text:'Ignores difficult ground.'}]}];

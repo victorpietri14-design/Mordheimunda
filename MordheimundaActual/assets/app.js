@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0921.0';
+const APP_BUILD='110.0922.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -10115,7 +10115,14 @@ function campaignGmBoardMarkup(c,members){
 function campsOf(c){const k=c?.definition?.camps;return k&&k.on&&Array.isArray(k.list)&&k.list.length?k:null}
 function campById(c,id){return id?(campsOf(c)?.list||[]).find(x=>x.id===id)||null:null}
 function campFixedFor(c,fid){return fid?(campsOf(c)?.list||[]).find(x=>(x.factions||[]).includes(fid))||null:null}
-function rosterCampId(c,r){if(!campsOf(c)||!r)return '';const fx=campFixedFor(c,rosterCampaignFactionId(r));if(fx)return fx.id;return campById(c,r.campaignCamp)?r.campaignCamp:''}
+// V-CAMPSUBS: a camp can list a sub-faction (a supplement such as Lahmia or
+// Clan Skryre) on its own. A warband playing a sub-faction takes that
+// sub-faction's camp first, else its base faction's camp, else it is neutral.
+function campFactionOptions(){const subs=(D.factions||[]).filter(f=>f&&f.packId&&f.baseFactionId);const out=[];
+  campaignFactionOptions().forEach(o=>{out.push(o);subs.filter(f=>f.baseFactionId===o.id).sort((a,b)=>String(a.displayName||'').localeCompare(String(b.displayName||''))).forEach(f=>out.push({id:f.id,name:f.displayName||f.name||f.id,parent:o.id,parentName:o.name}))});return out}
+function rosterCampFactionIds(r){const ids=[];try{const f=faction(r);if(f?.id&&f.packId)ids.push(f.id)}catch(e){}ids.push(rosterCampaignFactionId(r));return ids.filter(Boolean)}
+function rosterFixedCamp(c,r){for(const id of rosterCampFactionIds(r)){const k=campFixedFor(c,id);if(k)return k}return null}
+function rosterCampId(c,r){if(!campsOf(c)||!r)return '';const fx=rosterFixedCamp(c,r);if(fx)return fx.id;return campById(c,r.campaignCamp)?r.campaignCamp:''}
 function memberCampId(c,m){const own=(state.rosters||[]).find(x=>x.id===m.rosterId);if(own)return rosterCampId(c,own);return campById(c,m.stats?.camp)?m.stats.camp:''}
 function storyEpisodes(c){const out=[];(c?.definition?.story?.arcs||[]).forEach(a=>(a.episodes||[]).forEach((e,i)=>out.push({...e,arcName:a.name||'',arcId:a.id,n:i+1})));return out}
 function storyEpisodeById(c,id){return id?storyEpisodes(c).find(e=>e.id===id)||null:null}
@@ -10134,15 +10141,15 @@ function storyPayouts(c){if(!campsOf(c))return;const en=siteLanguage==='en';let 
 async function setRosterCamp(rid,campId){const en=siteLanguage==='en';const r=(state.rosters||[]).find(x=>x.id===rid);if(!r)return;const c=campaignDetailCache.get(r.campaignId);const k=campById(c,campId);if(!k)return;
   if(r.campaignCamp&&r.campaignCamp!==campId&&!(await siteConfirm(en?`Change camp and fight for ${k.name}?`:`Changer de camp et combattre pour ${k.name} ?`)))return;
   r.campaignCamp=campId;save(true);pushCampaignEntryStats(r,true);toast(en?`${r.name} fights for ${k.name}`:`${r.name} combat pour ${k.name}`);render(currentViewName())}
-function campNeutralNames(c){const k=campsOf(c);if(!k)return [];const fixed=new Set(k.list.flatMap(x=>x.factions||[]));return campaignFactionOptions().filter(o=>!fixed.has(o.id)).map(o=>o.name)}
-function campChoiceMarkup(c,r){const k=campsOf(c);if(!k||!r)return '';const en=siteLanguage==='en';const fx=campFixedFor(c,rosterCampaignFactionId(r));const cur=campById(c,rosterCampId(c,r));
+function campNeutralNames(c){const k=campsOf(c);if(!k)return [];const fixed=new Set(k.list.flatMap(x=>x.factions||[]));return campFactionOptions().filter(o=>!fixed.has(o.id)&&!(o.parent&&fixed.has(o.parent))).map(o=>o.name)}
+function campChoiceMarkup(c,r){const k=campsOf(c);if(!k||!r)return '';const en=siteLanguage==='en';const fx=rosterFixedCamp(c,r);const cur=campById(c,rosterCampId(c,r));
   if(fx)return `<div class="camp-mine"><span class="camp-dot" style="background:${esc(fx.color||'#888')}"></span><span>${en?'Your warband':'Ta bande'} <b>${esc(r.name)}</b> · ${esc(fx.name)}</span></div>`;
   const counts={};(c.members||[]).filter(m=>!m.leftAt).forEach(m=>{const id=memberCampId(c,m);if(id)counts[id]=(counts[id]||0)+1});const min=Math.min(...k.list.map(x=>counts[x.id]||0));
   return `<div class="camp-choose"><p>${cur?(en?`<b>${esc(r.name)}</b> fights for <b>${esc(cur.name)}</b>. As a neutral warband it can change camp between two games.`:`<b>${esc(r.name)}</b> combat pour <b>${esc(cur.name)}</b>. Bande neutre : elle peut changer de camp entre deux parties.`):(en?`<b>${esc(r.name)}</b> is neutral: choose the camp it fights for.`:`<b>${esc(r.name)}</b> est neutre : choisis le camp pour lequel elle combat.`)}</p><div class="camp-choose-btns">${k.list.map(x=>`<button type="button" class="camp-btn${cur?.id===x.id?' on':''}" style="--camp:${esc(x.color||'#888')}" onclick="setRosterCamp('${jsq(r.id)}','${jsq(x.id)}')"${cur?.id===x.id?' aria-pressed="true"':''}><span class="camp-dot"></span>${esc(x.name)}${(counts[x.id]||0)===min&&k.list.length>1&&cur?.id!==x.id?`<small>${en?'fewer warbands':'moins de bandes'}</small>`:''}</button>`).join('')}</div></div>`}
 function campStoryMarkup(c,r,admin){const k=campsOf(c);const en=siteLanguage==='en';
   const edit=admin?`<button type="button" class="button secondary small" onclick="openCampsEditor('${jsq(c.id)}')">✎ ${en?'Camps & story':'Camps et histoire'}</button>`:'';
   if(!k)return admin?`<section class="hub-panel"><div class="hub-panel-head"><h2>${en?'Camps & story':'Camps et histoire'}</h2>${edit}</div><p class="muted">${en?'Not set up: create camps, a prologue and story arcs for this campaign.':'Pas encore en place : crée des camps, un prologue et des arcs d’histoire pour cette campagne.'}</p></section>`:'';
-  const opts=new Map(campaignFactionOptions().map(o=>[o.id,o.name]));const counts={};(c.members||[]).filter(m=>!m.leftAt).forEach(m=>{const id=memberCampId(c,m);if(id)counts[id]=(counts[id]||0)+1});
+  const opts=new Map(campFactionOptions().map(o=>[o.id,o.name]));const counts={};(c.members||[]).filter(m=>!m.leftAt).forEach(m=>{const id=memberCampId(c,m);if(id)counts[id]=(counts[id]||0)+1});
   const pro=String(k.prologue||'').trim();const neutral=campNeutralNames(c);
   return `<section class="hub-panel camp-story"><div class="hub-panel-head"><h2>${en?'The camps':'Les camps'}</h2>${edit}</div>
    ${pro?`<details class="camp-prologue"><summary><span class="micro-label">${en?'PROLOGUE':'PROLOGUE'}</span><span class="camp-pro-short">${esc(pro.slice(0,180))}${pro.length>180?'…':''}</span><b class="camp-pro-more">${en?'Read the whole prologue':'Lire tout le prologue'}</b></summary><div class="camp-pro-full">${esc(pro).replace(/\n/g,'<br>')}</div></details>`:''}
@@ -10153,7 +10160,7 @@ function storyStateIcon(st){return st==='done'?'✓':st==='active'?'◉':'🔒'}
 function campBalanceMarkup(c){const k=campsOf(c);if(!k)return '';const en=siteLanguage==='en';const {tot,last}=campBalance(c);const sum=Object.values(tot).reduce((a,b)=>a+b,0);
   const bar=`<div class="camp-bal-labels">${k.list.map(x=>`<span style="color:${esc(x.color||'#888')}">${esc(x.name)} · ${tot[x.id]||0} pts</span>`).join('')}</div><div class="camp-bal-bar" role="img" aria-label="${esc(k.list.map(x=>`${x.name} ${tot[x.id]||0}`).join(', '))}">${k.list.map(x=>`<span style="background:${esc(x.color||'#888')};flex:${sum?Math.max(0.0001,tot[x.id]||0):1}"></span>`).join('')}</div>`;
   const eps=storyEpisodes(c);const act=eps.find(e=>e.state==='active');const arcId=act?.arcId||(eps.filter(e=>e.state==='done').pop()||eps[0])?.arcId;const arcEps=eps.filter(e=>e.arcId===arcId);
-  const arc=arcEps.length?`<div class="camp-arc"><div class="micro-label">${esc(arcEps[0].arcName||(en?'STORY':'HISTOIRE'))}${act?` · ${act.n} / ${arcEps.length}`:''}</div>${arcEps.map(e=>`<button type="button" class="camp-ep ${e.state||'locked'}" onclick="openStoryEpisode('${jsq(c.id)}','${jsq(e.id)}')"><span class="camp-ep-ico" aria-hidden="true">${storyStateIcon(e.state)}</span><span>${e.n} · ${e.state==='locked'||!e.state?'???':esc(e.name)}</span>${e.state==='active'?`<small>${en?'IN PROGRESS':'EN COURS'}</small>`:''}</button>`).join('')}</div>`:'';
+  const arc=arcEps.length?`<div class="camp-arc"><div class="micro-label">${esc(arcEps[0].arcName||(en?'STORY':'HISTOIRE'))}${act?(arcEps.filter(e=>e.state==='active').length>1?` · ${arcEps.filter(e=>e.state==='active').length} ${en?'in progress':'en cours'}`:` · ${act.n} / ${arcEps.length}`):''}</div>${arcEps.map(e=>`<button type="button" class="camp-ep ${e.state||'locked'}" onclick="openStoryEpisode('${jsq(c.id)}','${jsq(e.id)}')"><span class="camp-ep-ico" aria-hidden="true">${storyStateIcon(e.state)}</span><span>${e.n} · ${e.state==='locked'||!e.state?'???':esc(e.name)}</span>${e.state==='active'?`<small>${en?'IN PROGRESS':'EN COURS'}</small>`:''}</button>`).join('')}</div>`:'';
   const lastLine=last?`<p class="camp-last">${en?'Last story game':'Dernière partie d’histoire'} (${esc(last.ep.name)}) : ${Object.entries(last.pts).map(([id,v])=>{const x=campById(c,id);return x?`<b style="color:${esc(x.color||'#888')}">+${v} ${esc(x.name)}</b>`:''}).join(' · ')}</p>`:'';
   return `<section class="hub-panel camp-balance"><div class="hub-panel-head"><h2>${en?'Balance of the camps':'Balance des camps'}</h2></div>${bar}<small class="muted">${en?'Only story games count: objectives completed by each camp.':'Seules les parties d’histoire comptent : les objectifs réussis par chaque camp.'}</small>${arc}${lastLine}</section>`}
 function storyEpisodeMarkup(c,e){const en=siteLanguage==='en';if(!e)return '';
