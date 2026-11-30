@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0923.0';
+const APP_BUILD='110.0924.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -8829,6 +8829,8 @@ function scenarioSections(s,en,deployBody,ctx){
   const txt=v=>`<div class="scn-text">${scenarioText(v||'')}</div>`;
   const secs=[];
   const add=(title,body,head)=>{if(body)secs.push({title,body,head})};
+  let actHit=null;if(ctx?.ps){try{storyPlayCampaignsWarm(ctx.ps);actHit=storyActForScenario(s.id)}catch(e){}}
+  if(actHit){const prev=storyActPrevOutcome(actHit.c,actHit.act);if(prev?.npcs)s={...s,npcs:prev.npcs};const m=storyActPlayMarkup(actHit,en);if(m)add(en?'Act special rules':'Règles spéciales de l’acte',m)}
   const bf=s.battlefield||{};
   add(en?'Battlefield':'Champ de Bataille',(has(bf.terrainType)||has(bf.setupInstructions))?`${has(bf.terrainType)?`<p class="scn-line"><strong>${en?'Terrain:':'Terrain :'}</strong> ${esc(bf.terrainType)}</p>`:''}${has(bf.setupInstructions)?txt(bf.setupInstructions):''}`:'');
   const ro=s.roles||{};
@@ -10124,7 +10126,29 @@ function rosterCampFactionIds(r){const ids=[];try{const f=faction(r);if(f?.id&&f
 function rosterFixedCamp(c,r){for(const id of rosterCampFactionIds(r)){const k=campFixedFor(c,id);if(k)return k}return null}
 function rosterCampId(c,r){if(!campsOf(c)||!r)return '';const fx=rosterFixedCamp(c,r);if(fx)return fx.id;return campById(c,r.campaignCamp)?r.campaignCamp:''}
 function memberCampId(c,m){const own=(state.rosters||[]).find(x=>x.id===m.rosterId);if(own)return rosterCampId(c,own);return campById(c,m.stats?.camp)?m.stats.camp:''}
-function storyEpisodes(c){const out=[];(c?.definition?.story?.arcs||[]).forEach(a=>(a.episodes||[]).forEach((e,i)=>out.push({...e,arcName:a.name||'',arcId:a.id,n:i+1})));return out}
+// V-ACTS: an arc is an ACT — it carries the lore, a state the GM sets
+// (locked / active / done), its own rules for every game played in it, and
+// one outcome per camp (text, rules, NPCs) that applies to the NEXT act once
+// the GM closes it with a winner. Its episodes are just the scenarios played
+// in it (scenario, attacking/defending camp, objective → points, gold); they
+// take the act's state. Old data without an act state keeps the episode state.
+function storyActState(a){if(['locked','active','done'].includes(a?.state))return a.state;const st=(a?.episodes||[]).map(e=>e.state||'locked');return st.includes('active')?'active':st.length&&st.every(x=>x==='done')?'done':'locked'}
+function storyActs(c){return (c?.definition?.story?.arcs||[]).map((a,i)=>({...a,n:i+1,st:storyActState(a)}))}
+function storyActById(c,id){return id?storyActs(c).find(a=>a.id===id)||null:null}
+function storyEpisodes(c){const out=[];(c?.definition?.story?.arcs||[]).forEach(a=>{const as=a.state&&['locked','active','done'].includes(a.state)?a.state:null;(a.episodes||[]).forEach((e,i)=>out.push({...e,state:as||e.state||'locked',arcName:a.name||'',arcId:a.id,n:i+1}))});return out}
+function storyActCurrent(c){const acts=storyActs(c);return acts.find(a=>a.st==='active')||acts.filter(a=>a.st==='done').pop()||acts[0]||null}
+function storyActPrevOutcome(c,act){const acts=storyActs(c);const i=acts.findIndex(a=>a.id===act?.id);for(let j=i-1;j>=0;j--){const p=acts[j];if(p.st==='done'&&p.winner){const o=p.outcomes?.[p.winner]||{};return {act:p,camp:campById(c,p.winner),text:String(o.text||''),rules:String(o.rules||''),npcs:o.npcs&&Array.isArray(o.npcs.list)&&o.npcs.list.length?o.npcs:null}}}return null}
+function storyActScore(c,actId){const tot={};(campsOf(c)?.list||[]).forEach(x=>{tot[x.id]=0});let games=0;const ids=new Set(storyEpisodes(c).filter(e=>e.arcId===actId).map(e=>e.id));
+  (campaignBattlesCache.get(c.id)||[]).filter(b=>b.status==='confirmed').forEach(b=>{const r=storyBattlePoints(c,b);if(!r||!ids.has(r.ep.id))return;games++;Object.entries(r.pts).forEach(([k,v])=>{if(k in tot)tot[k]+=v})});return {tot,games}}
+// The act a scenario belongs to while it is being played (only active acts).
+function storyActForScenario(sid){if(!sid)return null;for(const c of campaignDetailCache.values()){if(!c||c.missing||!campsOf(c))continue;const e=storyEpisodes(c).find(x=>x.scenarioId===sid&&x.state==='active');if(e)return {c,act:storyActById(c,e.arcId),ep:e}}return null}
+function storyPlayCampaignsWarm(ps){(ps?.slots||[]).forEach(sl=>{try{const r=playSlotRoster(sl);if(r?.campaignId&&!campaignDetailCache.get(r.campaignId))loadCampaignDetail(r.campaignId,'playMode')}catch(e){}})}
+function storyActPlayMarkup(hit,en){const {c,act,ep}=hit;const prev=storyActPrevOutcome(c,act);const att=campById(c,ep.attack),def=campById(c,ep.defend);
+  const roles=att||def?`<p class="act-roles">${att?`${en?'Attacker':'Attaque'} : <b style="color:${esc(att.color||'#888')}">${esc(att.name)}</b>`:''}${att&&def?' · ':''}${def?`${en?'Defender':'Défense'} : <b style="color:${esc(def.color||'#888')}">${esc(def.name)}</b>`:''}</p>`:'';
+  const effect=prev&&(prev.text||prev.rules)?`<div class="act-effect" style="--camp:${esc(prev.camp?.color||'#888')}"><div class="micro-label">${en?`EFFECT OF ${esc(prev.act.name||'THE PREVIOUS ACT').toUpperCase()} · ${esc(prev.camp?.name||'').toUpperCase()} WON`:`EFFET DE ${esc(prev.act.name||'L’ACTE PRÉCÉDENT').toUpperCase()} · ${esc(prev.camp?.name||'').toUpperCase()} A GAGNÉ`}</div>${prev.text?`<div class="scn-text" style="white-space:pre-line">${scenarioText(prev.text)}</div>`:''}${prev.rules?`<div class="scn-text" style="white-space:pre-line">${scenarioText(prev.rules)}</div>`:''}</div>`:'';
+  const rules=String(act?.rules||'').trim()?`<div class="act-rules"><div class="micro-label">${en?`RULES OF ${esc(act.name||'THE ACT').toUpperCase()}`:`RÈGLES DE ${esc(act.name||'L’ACTE').toUpperCase()}`}</div><div class="scn-text" style="white-space:pre-line">${scenarioText(act.rules)}</div></div>`:'';
+  return roles||effect||rules?roles+effect+rules:''}
+function storyEpName(e){const sc=e?.scenarioId?(SCENARIOS_CACHE||[]).find(x=>x.id===e.scenarioId):null;return sc?.name||e?.name||''}
 function storyEpisodeById(c,id){return id?storyEpisodes(c).find(e=>e.id===id)||null:null}
 function storyBattlePoints(c,b){const sides=(b?.sides||[]).filter(s=>s.ep);if(!sides.length)return null;const ep=storyEpisodeById(c,sides[0].ep);if(!ep)return null;
   const per=Number(ep.objPts)||1,cnt=Number(ep.objCount)||0,sweep=Number(ep.sweep)||0;const obj={};sides.forEach(s=>{if(s.camp)obj[s.camp]=(obj[s.camp]||0)+Number(s.obj||0)});
@@ -10136,7 +10160,7 @@ function campBalance(c){const tot={};(campsOf(c)?.list||[]).forEach(x=>{tot[x.id
   return {tot,last}}
 function storyPayouts(c){if(!campsOf(c))return;const en=siteLanguage==='en';let changed=false;
   hubMyRosters(c).forEach(r=>{(campaignBattlesCache.get(c.id)||[]).filter(b=>b.status==='confirmed').forEach(b=>{const sd=(b.sides||[]).find(x=>x.rosterId===r.id&&x.ep);if(!sd)return;const paid=Array.isArray(r.storyPaid)?r.storyPaid:[];if(paid.includes(b.id))return;const ep=storyEpisodeById(c,sd.ep);if(!ep)return;
-    const g=(Number(ep.hire)||0)+(sd.result==='win'?(Number(ep.win)||0):0);r.storyPaid=[...paid,b.id].slice(-200);r.gold=Number(r.gold||0)+g;changed=true;if(g)toast(en?`${r.name}: +${g} GC (${ep.name})`:`${r.name} : +${g} co (${ep.name})`)})});
+    const g=(Number(ep.hire)||0)+(sd.result==='win'?(Number(ep.win)||0):0);r.storyPaid=[...paid,b.id].slice(-200);r.gold=Number(r.gold||0)+g;changed=true;if(g)toast(en?`${r.name}: +${g} GC (${storyEpName(ep)})`:`${r.name} : +${g} co (${storyEpName(ep)})`)})});
   if(changed)save(true)}
 async function setRosterCamp(rid,campId){const en=siteLanguage==='en';const r=(state.rosters||[]).find(x=>x.id===rid);if(!r)return;const c=campaignDetailCache.get(r.campaignId);const k=campById(c,campId);if(!k)return;
   if(r.campaignCamp&&r.campaignCamp!==campId&&!(await siteConfirm(en?`Change camp and fight for ${k.name}?`:`Changer de camp et combattre pour ${k.name} ?`)))return;
@@ -10157,14 +10181,25 @@ function campStoryMarkup(c,r,admin){const k=campsOf(c);const en=siteLanguage==='
    ${neutral.length?`<article class="camp-card neutral"><div class="camp-card-head"><span class="camp-dot"></span><b>${en?'Neutrals':'Neutres'}</b><small>${en?'choose their camp':'choisissent leur camp'}</small></div><small class="camp-facs">${esc(neutral.join(', '))}</small></article>`:''}
    ${campChoiceMarkup(c,r)}</section>`}
 function storyStateIcon(st){return st==='done'?'✓':st==='active'?'◉':'🔒'}
-function campBalanceMarkup(c){const k=campsOf(c);if(!k)return '';const en=siteLanguage==='en';const {tot,last}=campBalance(c);const sum=Object.values(tot).reduce((a,b)=>a+b,0);
-  const bar=`<div class="camp-bal-labels">${k.list.map(x=>`<span style="color:${esc(x.color||'#888')}">${esc(x.name)} · ${tot[x.id]||0} pts</span>`).join('')}</div><div class="camp-bal-bar" role="img" aria-label="${esc(k.list.map(x=>`${x.name} ${tot[x.id]||0}`).join(', '))}">${k.list.map(x=>`<span style="background:${esc(x.color||'#888')};flex:${sum?Math.max(0.0001,tot[x.id]||0):1}"></span>`).join('')}</div>`;
-  const eps=storyEpisodes(c);const act=eps.find(e=>e.state==='active');const arcId=act?.arcId||(eps.filter(e=>e.state==='done').pop()||eps[0])?.arcId;const arcEps=eps.filter(e=>e.arcId===arcId);
-  const arc=arcEps.length?`<div class="camp-arc"><div class="micro-label">${esc(arcEps[0].arcName||(en?'STORY':'HISTOIRE'))}${act?(arcEps.filter(e=>e.state==='active').length>1?` · ${arcEps.filter(e=>e.state==='active').length} ${en?'in progress':'en cours'}`:` · ${act.n} / ${arcEps.length}`):''}</div>${arcEps.map(e=>`<button type="button" class="camp-ep ${e.state||'locked'}" onclick="openStoryEpisode('${jsq(c.id)}','${jsq(e.id)}')"><span class="camp-ep-ico" aria-hidden="true">${storyStateIcon(e.state)}</span><span>${e.n} · ${e.state==='locked'||!e.state?'???':esc(e.name)}</span>${e.state==='active'?`<small>${en?'IN PROGRESS':'EN COURS'}</small>`:''}</button>`).join('')}</div>`:'';
-  const lastLine=last?`<p class="camp-last">${en?'Last story game':'Dernière partie d’histoire'} (${esc(last.ep.name)}) : ${Object.entries(last.pts).map(([id,v])=>{const x=campById(c,id);return x?`<b style="color:${esc(x.color||'#888')}">+${v} ${esc(x.name)}</b>`:''}).join(' · ')}</p>`:'';
-  return `<section class="hub-panel camp-balance"><div class="hub-panel-head"><h2>${en?'Balance of the camps':'Balance des camps'}</h2></div>${bar}<small class="muted">${en?'Only story games count: objectives completed by each camp.':'Seules les parties d’histoire comptent : les objectifs réussis par chaque camp.'}</small>${arc}${lastLine}</section>`}
+function campBalanceMarkup(c){const k=campsOf(c);if(!k)return '';const en=siteLanguage==='en';const acts=storyActs(c);if(!acts.length)return '';const act=storyActCurrent(c);
+  const frise=`<div class="act-frise">${acts.map(a=>`<button type="button" class="act-step ${a.st}${a.id===act.id?' cur':''}" aria-label="${esc((a.st==='locked'?'???':a.name)||'')}" onclick="openStoryAct('${jsq(c.id)}','${jsq(a.id)}')"></button>`).join('')}</div>`;
+  const label=a=>a.st==='locked'?'???':esc(a.name||'');const stLbl={locked:en?'LOCKED':'FERMÉ',active:en?'IN PROGRESS':'EN COURS',done:en?'DONE':'TERMINÉ'};
+  let body='';
+  if(act.st==='locked')body=`<p class="muted">${en?'The story has not begun yet.':'L’histoire n’a pas encore commencé.'}</p>`;
+  else{const lore=String(act.lore||'').trim();const {tot}=storyActScore(c,act.id);const sum=Object.values(tot).reduce((a,b)=>a+b,0);
+    const bar=`<div class="camp-bal-labels">${k.list.map(x=>`<span style="color:${esc(x.color||'#888')}">${esc(x.name)} · ${tot[x.id]||0} pts</span>`).join('')}</div><div class="camp-bal-bar" role="img" aria-label="${esc(k.list.map(x=>`${x.name} ${tot[x.id]||0}`).join(', '))}">${k.list.map(x=>`<span style="background:${esc(x.color||'#888')};flex:${sum?Math.max(0.0001,tot[x.id]||0):1}"></span>`).join('')}</div>`;
+    const win=act.st==='done'&&act.winner?campById(c,act.winner):null;
+    const eps=storyEpisodes(c).filter(e=>e.arcId===act.id);
+    const scns=act.st==='active'&&eps.length?`<div class="micro-label">${en?'SCENARIOS OF THE ACT · YOUR CHOICE':'SCÉNARIOS DE L’ACTE · AU CHOIX'}</div>${eps.map(e=>{const sc=e.scenarioId?(SCENARIOS_CACHE||[]).find(x=>x.id===e.scenarioId):null;const att=campById(c,e.attack),def=campById(c,e.defend);return `<button type="button" class="act-scn" onclick="openStoryEpisode('${jsq(c.id)}','${jsq(e.id)}')"><b>${esc(sc?.name||e.name||'?')}</b><small>${att?`${en?'Attack':'Attaque'} : <span style="color:${esc(att.color||'#888')}">${esc(att.name)}</span>`:''}${att&&def?' · ':''}${def?`${en?'Defence':'Défense'} : <span style="color:${esc(def.color||'#888')}">${esc(def.name)}</span>`:''}${att||def?' · ':''}${Number(e.hire)||0} / ${Number(e.win)||0} ${en?'GC':'co'}</small></button>`}).join('')}`:'';
+    body=`${lore?`<p class="act-lore">${esc(lore.slice(0,260))}${lore.length>260?'…':''}</p>${lore.length>260?`<button type="button" class="act-more" onclick="openStoryAct('${jsq(c.id)}','${jsq(act.id)}')">${en?'Read the whole act':'Lire tout l’acte'}</button>`:''}`:''}<div class="act-score">${bar}<small class="muted">${win?(en?`${esc(win.name)} won this act.`:`${esc(win.name)} a gagné cet acte.`):(en?'Score of the act. The GM closes it and announces the winner.':'Score de l’acte. Le MJ le clôture et annonce le vainqueur.')}</small></div>${scns}`}
+  const others=acts.filter(a=>a.id!==act.id).map(a=>`<span>${a.st==='done'?'✓':a.st==='active'?'◉':'🔒'} ${en?'Act':'Acte'} ${a.n} · ${label(a)}${a.st==='done'&&a.winner&&campById(c,a.winner)?` · ${esc(campById(c,a.winner).name)}`:''}</span>`).join('');
+  return `<section class="hub-panel camp-balance">${frise}<div class="act-kicker">${en?'ACT':'ACTE'} ${act.n} · ${stLbl[act.st]}</div><h2 class="act-title">${label(act)}</h2>${body}${others?`<div class="act-others">${others}</div>`:''}</section>`}
+function openStoryAct(cid,aid){const c=campaignDetailCache.get(cid);const a=storyActById(c,aid);const en=siteLanguage==='en';if(!a)return;if(a.st==='locked'){toast(en?'Coming soon':'Bientôt');return}
+  const {tot,games}=storyActScore(c,a.id);const win=a.st==='done'&&a.winner?campById(c,a.winner):null;
+  openModal(`<div class="camp-ep-sheet"><div class="eyebrow">${en?'ACT':'ACTE'} ${a.n}</div><h3>${esc(a.name||'')}</h3>${a.lore?`<p>${esc(a.lore).replace(/\n/g,'<br>')}</p>`:''}<div class="camp-rules-box"><div class="camp-rules-sec">${(campsOf(c)?.list||[]).map(x=>`<div class="camp-rules-row"><span style="color:${esc(x.color||'#888')}">${esc(x.name)}</span><b>${tot[x.id]||0} pts</b></div>`).join('')}<small class="muted">${games} ${en?'story game(s)':'partie(s) d’histoire'}</small></div></div>${win?`<p><b>${en?`${esc(win.name)} won this act.`:`${esc(win.name)} a gagné cet acte.`}</b></p>`:''}</div><div class="modal-actions"><button type="button" class="button secondary" onclick="closeModal()">${en?'Close':'Fermer'}</button></div>`)}
 function storyEpisodeMarkup(c,e){const en=siteLanguage==='en';if(!e)return '';
-  return `<div class="camp-ep-sheet"><div class="eyebrow">${esc(e.arcName||'')} · ${e.n}</div><h3>${esc(e.name)}</h3>${e.text?`<p>${esc(e.text).replace(/\n/g,'<br>')}</p>`:''}
+  const sc=e.scenarioId?(SCENARIOS_CACHE||[]).find(x=>x.id===e.scenarioId):null;const att=campById(c,e.attack),def=campById(c,e.defend);
+  return `<div class="camp-ep-sheet"><div class="eyebrow">${esc(e.arcName||'')}</div><h3>${esc(sc?.name||e.name||'')}</h3>${att||def?`<p class="act-roles">${att?`${en?'Attacker':'Attaque'} : <b style="color:${esc(att.color||'#888')}">${esc(att.name)}</b>`:''}${att&&def?' · ':''}${def?`${en?'Defender':'Défense'} : <b style="color:${esc(def.color||'#888')}">${esc(def.name)}</b>`:''}</p>`:''}${e.text?`<p>${esc(e.text).replace(/\n/g,'<br>')}</p>`:''}
    ${e.objName&&Number(e.objCount)?`<p class="camp-ep-obj">${en?`Each camp has ${Number(e.objCount)} × ${esc(e.objName)}. Each one completed: +${Number(e.objPts)||1} point for its camp.`:`Chaque camp a ${Number(e.objCount)} × ${esc(e.objName)}. Chacun réussi : +${Number(e.objPts)||1} point pour son camp.`}${Number(e.sweep)?(en?` All against none: +${Number(e.sweep)}.`:` Tout contre rien : +${Number(e.sweep)}.`):''}</p>`:''}
    <div class="camp-ep-gold"><div><b>${Number(e.hire)||0} ${en?'GC':'co'}</b><small>${en?'HIRING':'EMBAUCHE'}</small></div><div><b>${Number(e.win)||0} ${en?'GC':'co'}</b><small>${en?'VICTORY':'VICTOIRE'}</small></div></div>
    ${e.noExplore!==false?`<small class="muted">${en?'No exploration roll after this game.':'Pas de jet d’exploration après cette partie.'}</small>`:''}</div>`}
@@ -10175,7 +10210,7 @@ function openStoryEpisode(cid,eid){const c=campaignDetailCache.get(cid);const e=
 function hubStoryStart(cid,eid){const c=campaignDetailCache.get(cid);if(!c)return;currentHubId=cid;const d=hubBattleDraftFor(c);const e=storyEpisodeById(c,eid);d.ep=eid;if(e&&!d.scenario){const sc=e.scenarioId?(SCENARIOS_CACHE||[]).find(x=>x.id===e.scenarioId):null;d.scenario=sc?.name||e.scenario||e.name}setHubTab('battles')}
 function hubStoryFormMarkup(c,d){const k=campsOf(c);if(!k)return '';const en=siteLanguage==='en';const act=storyEpisodes(c).filter(e=>e.state==='active');const cur=storyEpisodeById(c,d.ep);if(!act.length&&!cur)return '';
   const members=(c.members||[]).filter(m=>!m.leftAt);
-  const sel=`<label class="custom-field"><span>${en?'Story game':'Partie d’histoire'}</span><select onchange="hubDraftSet('ep',this.value);render('campaignHub')"><option value="">${en?'No — normal game':'Non — partie normale'}</option>${act.map(e=>`<option value="${esc(e.id)}" ${d.ep===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>`;
+  const sel=`<label class="custom-field"><span>${en?'Story game':'Partie d’histoire'}</span><select onchange="hubDraftSet('ep',this.value);render('campaignHub')"><option value="">${en?'No — normal game':'Non — partie normale'}</option>${act.map(e=>`<option value="${esc(e.id)}" ${d.ep===e.id?'selected':''}>${esc((e.arcName?e.arcName+' · ':'')+storyEpName(e))}</option>`).join('')}</select></label>`;
   if(!cur)return `<div class="camp-story-form">${sel}</div>`;
   const rows=d.sides.map((s,i)=>{const m=members.find(x=>x.rosterId===s.rosterId);if(!m)return '';const cp=campById(c,memberCampId(c,m));return `<div class="camp-obj-row"><span class="camp-dot" style="background:${esc(cp?.color||'#888')}"></span><span>${esc(m.rosterName)}<small>${cp?esc(cp.name):(en?'no camp yet':'sans camp')}</small></span><input type="number" min="0" max="99" inputmode="numeric" aria-label="${esc((cur.objName||(en?'Objectives':'Objectifs'))+' · '+m.rosterName)}" value="${Number(s.obj||0)}" onchange="hubDraftSide(${i},'obj',this.value)"></div>`}).join('');
   return `<div class="camp-story-form">${sel}<div class="micro-label">${esc(cur.objName||(en?'Objectives':'Objectifs'))} ${en?'completed per warband':'réussis par bande'}${Number(cur.objCount)?` (${en?'max':'max'} ${Number(cur.objCount)} ${en?'per camp':'par camp'})`:''}</div>${rows}<small class="muted">${en?`Each warband gets ${Number(cur.hire)||0} GC, plus ${Number(cur.win)||0} GC if it wins, once the game is confirmed.`:`Chaque bande reçoit ${Number(cur.hire)||0} co, plus ${Number(cur.win)||0} co si elle gagne, une fois la partie confirmée.`}</small></div>`}
@@ -10248,7 +10283,7 @@ function campMapMarkup(c,m,{edit=false,sel=null,from=null}={}){
   const svg=`<svg class="cmap-paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${paths.map(p=>`<path class="cmap-path ${CAMPMAP_PATH_STYLES[p.style]?p.style:'road'}${edit&&sel===p.id?' sel':''}" d="${p.d}" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`;
   const labels=paths.filter(p=>p.label).map(p=>`<span class="cmap-plabel" style="left:${p.lx}%;top:${p.ly}%">${esc(p.label)}</span>`).join('');
   const pinHtml=pins.map(p=>{const bands=res.get(p.sid)||[];const mine=bands.some(b=>b.mine);
-    const zep=p.ep?storyEpisodeById(c,p.ep):null;const zst=p.ep?(zep?.state||'locked'):'';
+    const zact=p.act?storyActById(c,p.act):null;const zep=!zact&&p.ep?storyEpisodeById(c,p.ep):null;const zst=zact?zact.st:p.ep?(zep?.state||'locked'):'';
     return `<button type="button" class="cmap-pin ${p.sid?'settle':'place'}${zst?' zone zone-'+zst:''}${mine?' mine':''}${edit&&(sel===p.id||from===p.id)?' sel':''}" data-pin="${esc(p.id)}" style="left:${p.x}%;top:${p.y}%" ${edit?'':`onclick="campMapPinTap('${jsq(c.id)}','${jsq(p.id)}')"`}><i>${zst?`<span aria-hidden="true">${storyStateIcon(zst)}</span>`:''}</i><span class="cmap-name">${esc(zst==='locked'&&!edit?'???':p.name)}</span>${bands.length?`<span class="cmap-avs${p.x>70?' left':''}" title="${esc(bands.map(b=>b.name).join(', '))}">${bands.slice(0,bands.length>3?2:3).map(b=>campMapAvatar(b)).join('')}${bands.length>3?`<em class="cmap-av more">+${bands.length-2}</em>`:''}</span>`:''}</button>`}).join('');
   return `<div class="cmap${edit?' editing':''}" ${edit?'id="cmapStage"':''} style="aspect-ratio:${Number(m.w)||4}/${Number(m.h)||3}"><img src="${m.image}" alt="${esc(en?'Campaign map':'Carte de la campagne')}" draggable="false">${svg}${labels}${pinHtml}</div>`;
 }
@@ -10260,6 +10295,7 @@ function campMapPanel(c,admin){const en=siteLanguage==='en';const m=campMapOf(c)
   return `<section class="hub-panel cmap-panel"><div class="hub-panel-head"><h2>${en?'Map':'Carte'}</h2><span style="flex:1"></span><button type="button" class="button secondary small" onclick="campMapZoom=!campMapZoom;render('campaignHub',{history:false})">${campMapZoom?(en?'⤡ Fit':'⤡ Ajuster'):(en?'⤢ Zoom':'⤢ Agrandir')}</button>${editBtn}</div><div class="cmap-scroll${campMapZoom?' zoomed':''}">${campMapMarkup(c,m)}</div>${legend}</section>`}
 function campMapPinTap(cid,pid){const c=campaignDetailCache.get(cid);const m=campMapOf(c);if(!m)return;const p=(m.pins||[]).find(x=>x.id===pid);if(!p)return;
   if(p.sid){const bands=campMapResidents(c).get(p.sid)||[];if(bands.length){campMapTownSheet(c,p,bands);return}const card=document.getElementById('hubloc-'+p.sid);if(card){card.scrollIntoView({behavior:'smooth',block:'center'});card.classList.remove('flash');void card.offsetWidth;card.classList.add('flash')}return}
+  if(p.act){openStoryAct(cid,p.act);return}
   if(p.ep){openStoryEpisode(cid,p.ep);return}
   toast(p.note?`${p.name} — ${p.note}`:p.name)}
 // --- admin editor

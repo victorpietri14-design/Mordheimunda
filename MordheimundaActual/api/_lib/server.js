@@ -1309,7 +1309,7 @@ const lightScenario=s=>{if(typeof s.thumbnail==='string'&&s.thumbnail.startsWith
 // GM opens one of its episodes (active or done). Admins get those through
 // /api/admin/scenarios/story-hidden.
 async function storyLockedScenarioIds(){const q=await pool.query("SELECT definition->'story' AS s FROM campaigns");const locked=new Set(),open=new Set();
-  q.rows.forEach(r=>{const arcs=Array.isArray(r.s?.arcs)?r.s.arcs:[];arcs.forEach(a=>(Array.isArray(a?.episodes)?a.episodes:[]).forEach(e=>{if(!e?.scenarioId)return;(e.state==='active'||e.state==='done'?open:locked).add(String(e.scenarioId))}))});
+  q.rows.forEach(r=>{const arcs=Array.isArray(r.s?.arcs)?r.s.arcs:[];arcs.forEach(a=>{const as=['locked','active','done'].includes(a?.state)?a.state:null;(Array.isArray(a?.episodes)?a.episodes:[]).forEach(e=>{if(!e?.scenarioId)return;const st=as||e.state;(st==='active'||st==='done'?open:locked).add(String(e.scenarioId))})})});
   open.forEach(id=>locked.delete(id));return locked}
 app.get('/api/scenarios',requireDb,async(req,res,next)=>{
   // Public feed: published only, same semantics as /api/warbands/official.
