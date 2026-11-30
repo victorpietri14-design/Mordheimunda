@@ -352,11 +352,11 @@ await test('[desktop] weapon slots follow the current weapon definition, not the
     const before=weaponSlots(item);h.profile={...h.profile,traits:'Hack, Knock back'};const after=weaponSlots(item);h.profile=old;return {before,after}});
   expect(out.before===2&&out.after===1,'dropping Two Handed from the Halberd must free a slot on owned copies: '+JSON.stringify(out));
 });
-await test('[desktop] campaign overview lists the artifacts found, between Events and Favoured scenario',null,async page=>{
+await test('[desktop] campaign overview lists the artifacts found after Events; no Favoured scenario; rules in their own tab',null,async page=>{
   const out=await page.evaluate(()=>{const c={id:'ca1',name:'Lustria test',definition:{events:[],artifacts:[{name:'Sun Disc',table:'minor',roll:'4',rules:'Glows.'}]},members:[{rosterId:'r1',username:'Alice',rosterName:'Sun Hunters',stats:{artifactsFound:[{name:'Sun Disc',at:Date.UTC(2026,9,20)}]}},{rosterId:'r2',username:'Bob',rosterName:'Old Guard',stats:{artifacts:['Crown of Thorns']}}]};
     const h=hubOverviewMarkup(c);const iE=h.indexOf('hub-events'),iA=h.indexOf('hub-artifacts'),iF=h.search(/Favoured scenario|Scénario favori/);
-    return {order:iE>=0&&iA>iE&&iF>iA,alice:/Alice/.test(h)&&/Sun Disc/.test(h)&&/2026-10-20/.test(h),bob:/Bob/.test(h)&&/Crown of Thorns/.test(h)}});
-  expect(out.order,'the artifacts panel is not between Events and Favoured scenario: '+JSON.stringify(out));
+    return {order:iE>=0&&iA>iE&&iF<0,alice:/Alice/.test(h)&&/Sun Disc/.test(h)&&/2026-10-20/.test(h),bob:/Bob/.test(h)&&/Crown of Thorns/.test(h)}});
+  expect(out.order,'the artifacts panel is not after Events, or Favoured scenario still shows: '+JSON.stringify(out));
   expect(out.alice&&out.bob,'found artifacts are missing from the overview: '+JSON.stringify(out));
 });
 await test('[desktop] new Leaders start with 20 XP and Champions with 9 XP',null,async page=>{

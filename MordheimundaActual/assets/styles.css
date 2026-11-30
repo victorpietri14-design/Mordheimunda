@@ -4364,7 +4364,7 @@ a.home-spot-cover:focus-visible,a.home-side-cover:focus-visible{outline:2px soli
 .mc-lower.solo{grid-template-columns:1fr}.mc-lower.solo .mc-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 /* V-HUBTABSPHONE: My Campaign tabs have no icon, so on phones they keep their labels */
 @media(max-width:700px){
-  .hub-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+  .hub-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
   .hub-tabs .gang-tab{padding:12px 4px;min-height:44px;justify-content:center;text-align:center}
   .hub-tabs .gang-tab .gt-lbl{display:block;font-size:9.5px;letter-spacing:.6px;line-height:1.2;white-space:normal}
 }
