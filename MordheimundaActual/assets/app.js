@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0922.0';
+const APP_BUILD='110.0923.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -63,7 +63,7 @@ function parseAppRoute(path=location.pathname){
   if(p==='/print')return {view:'printList'};
   {const lm=p.match(/^\/rules\/learn(?:\/([a-z]+))?$/);if(lm)return {view:'learn',lesson:lm[1]||''}}
   if(p==='/campaigns')return {view:'myCampaigns'};
-  const chm=p.match(/^\/campaigns\/([^/]+)(?:\/(overview|locations|market|battles))?$/);
+  const chm=p.match(/^\/campaigns\/([^/]+)(?:\/(overview|locations|market|battles|rules))?$/);
   if(chm)return {view:'campaignHub',campaignId:decodeURIComponent(chm[1]),hubTab:chm[2]||'overview'};
   const cpm=p.match(/^\/rules\/campaign\/([^/]+)(?:\/([^/]+))?$/);
   if(cpm)return {view:'campaignDetail',campaignId:decodeURIComponent(cpm[1]),campaignPage:cpm[2]?decodeURIComponent(cpm[2]):'overview'};
@@ -10029,8 +10029,8 @@ function campaignHeldCount(cid,name){const c=campaignDetailCache.get(cid);const 
 function campaignRisePct(rarity){return !rarity?2.5:rarity<=8?5:rarity<=10?10:20}
 function rosterItemCounts(r){const out={};const add=e=>{if(!e?.name)return;const k=normName(e.name);out[k]=(out[k]||0)+Math.max(1,Number(e.quantity||1))};(r?.reserve||[]).forEach(add);(r?.fighters||[]).forEach(x=>{const seen=new Set();[...(x.equipmentSelected||[]),...(x.equipmentStash||[])].forEach(e=>{const id=e?.stashId||e;if(seen.has(id))return;seen.add(id);add(e)})});return out}
 function hubHeader(c,tab){
-  const en=siteLanguage==='en';const col=campaignColor(c);const tabs=[['overview',en?'Overview':'Aperçu'],['locations',en?'Locations':'Lieux'],['market',en?'Market & trades':'Marché & échanges'],['battles',en?'Battles':'Batailles']];
-  return `<div class="hub-banner" style="--cc:${col}">${campaignCoverMarkup(c,'hub-banner-img')}<div class="hub-banner-over"><div><span class="hub-kicker">${en?'MY CAMPAIGN':'MA CAMPAGNE'}</span><h1>${esc(c.name)}</h1></div><a class="button secondary" href="/rules/campaign/${encodeURIComponent(c.id)}" data-app-route="1" onclick="event.preventDefault();navigateApp('/rules/campaign/${encodeURIComponent(c.id)}')">${en?'Rules':'Règles'}</a></div></div>
+  const en=siteLanguage==='en';const col=campaignColor(c);const tabs=[['overview',en?'Overview':'Aperçu'],['locations',en?'Locations':'Lieux'],['market',en?'Market':'Marché'],['battles',en?'Battles':'Batailles'],['rules',en?'Rules':'Règles']];
+  return `<div class="hub-banner" style="--cc:${col}">${campaignCoverMarkup(c,'hub-banner-img')}<div class="hub-banner-over"><div><span class="hub-kicker">${en?'MY CAMPAIGN':'MA CAMPAGNE'}</span><h1>${esc(c.name)}</h1></div><a class="button secondary" href="/rules/campaign/${encodeURIComponent(c.id)}" data-app-route="1" onclick="event.preventDefault();navigateApp('/rules/campaign/${encodeURIComponent(c.id)}')">📖 ${en?'Campaign book':'Livre de campagne'}</a></div></div>
    <nav class="gang-tabs hub-tabs" style="--cc:${col}">${tabs.map(([id,l])=>`<button type="button" class="gang-tab${tab===id?' active':''}" onclick="setHubTab('${jsq(id)}')"><span class="gt-lbl">${esc(l)}</span></button>`).join('')}</nav>`;
 }
 function hubRosterPicker(c){const en=siteLanguage==='en';const mine=hubMyRosters(c);if(mine.length<2)return '';const cur=hubRoster(c);return `<label class="hub-roster-pick"><span>${en?'Playing as':'Je joue'}</span><select onchange="setHubRoster(this.value)">${mine.map(r=>`<option value="${esc(r.id)}" ${r.id===cur?.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`}
@@ -10040,8 +10040,8 @@ function campaignHub(){
   if(!c){loadCampaignDetail(id,'campaignHub');$('#content').innerHTML=`<div class="empty large">${en?'Loading…':'Chargement…'}</div>`;return}
   if(c.missing){$('#content').innerHTML=`<div class="empty large"><strong>${en?'Campaign not found.':'Campagne introuvable.'}</strong></div>`;return}
   if(!campaignBattlesCache.has(id))loadCampaignBattles(id,'campaignHub');
-  const tab=['overview','locations','market','battles'].includes(currentHubTab)?currentHubTab:'overview';
-  const body=tab==='locations'?hubLocationsMarkup(c):tab==='market'?hubMarketMarkup(c):tab==='battles'?hubBattlesMarkup(c):hubOverviewMarkup(c);
+  const tab=['overview','locations','market','battles','rules'].includes(currentHubTab)?currentHubTab:'overview';
+  const body=tab==='rules'?campaignRulesPanelMarkup(c,hubRoster(c)):tab==='locations'?hubLocationsMarkup(c):tab==='market'?hubMarketMarkup(c):tab==='battles'?hubBattlesMarkup(c):hubOverviewMarkup(c);
   $('#content').innerHTML=`<div class="ref-page campaign-hub-page" style="--cc:${campaignColor(c)}">${hubHeader(c,tab)}${playInvitesMarkup(c.id)}${hubRosterPicker(c)}${body}</div>`;
   const r=hubRoster(c);if(r)pushCampaignEntryStats(r);try{storyPayouts(c)}catch(e){}
 }
@@ -10193,7 +10193,7 @@ function hubOverviewMarkup(c){
   const fav=d.favoredScenario;const favS=fav?.id?(SCENARIOS_CACHE||[]).find(s=>s.id===fav.id):null;
   const fv=`<section class="hub-panel"><div class="hub-panel-head"><h2>${en?'Favoured scenario':'Scénario favori'}</h2>${admin?`<button type="button" class="button secondary small" onclick="openHubFavoredEditor('${jsq(c.id)}')">✎ ${en?'Choose':'Choisir'}</button>`:''}</div>${favS||fav?.name?`<div class="hub-fav"><b>${esc(favS?.name||fav.name)}</b>${fav.note?`<small>${esc(fav.note)}</small>`:''}<div class="hub-actions">${favS&&r?`<button type="button" class="button primary" onclick="hubPlayScenario('${jsq(favS.id)}')">▶ ${en?'Play it':'Le jouer'}</button>`:''}${campaignFeatureOn(c,'scenarioTable')&&r?`<button type="button" class="button secondary" onclick="hubRollScenario('two')">🎲 ${en?'Roll 2D6':'Lancer 2D6'}</button>`:''}</div></div>`:`<p class="muted">${en?'None chosen.':'Aucun choisi.'}</p>${campaignFeatureOn(c,'scenarioTable')&&r?`<div class="hub-actions"><button type="button" class="button secondary" onclick="hubRollScenario('two')">🎲 ${en?'Roll 2D6 (two players)':'Lancer 2D6 (deux joueurs)'}</button><button type="button" class="button secondary" onclick="hubRollScenario('multi')">🎲 ${en?'Multiplayer':'Multijoueur'}</button></div>`:''}`}${r?.campaignScenarioRoll?`<div class="hub-roll">${en?'Last roll':'Dernier jet'}: <b>${r.campaignScenarioRoll.total} · ${esc(r.campaignScenarioRoll.name)}</b></div>`:''}</section>`;
   const mine=r?(()=>{const pos=members.findIndex(m=>m.rosterId===r.id)+1;const st=(d.settlements||[]).find(x=>x.id===r.campaignResidence);return `<section class="hub-panel"><div class="hub-panel-head"><h2>${en?'My warband here':'Ma bande ici'}</h2><button type="button" class="button secondary small" onclick="navigateApp('/warbands/${encodeURIComponent(r.id)}');setGangTab('campaign')">${en?'Open':'Ouvrir'}</button><button type="button" class="button secondary small" onclick="openLeaveCampaign('${jsq(r.id)}')">${en?'Leave the campaign':'Quitter la campagne'}</button></div><div class="hub-mine-name"><b>${esc(r.name)}</b><small>${st?(en?'Resides in ':'Réside à ')+esc(st.name):(en?'No residence':'Sans résidence')}</small></div><div class="hub-stats"><div><small>${en?'RANK':'RANG'}</small><b>${pos||'—'}</b></div><div><small>TREASURE</small><b class="gold">${Number(r.wyrdstone||0)}</b></div><div><small>${en?'TREASURY':'TRÉSOR'}</small><b>${Number(r.gold||0)} GC</b></div><div><small>${en?'ARTIFACTS':'ARTEFACTS'}</small><b>${rosterArtifactNames(r).length}</b></div></div></section>`})():`<section class="hub-panel"><p class="muted">${en?'None of your warbands is in this campaign.':'Aucune de tes bandes n’est dans cette campagne.'}</p>${c.status==='published'?`<button type="button" class="button primary" onclick="openJoinCampaign('${jsq(c.id)}')">⚑ ${en?'Enter a warband':'Inscrire une bande'}</button>`:''}</section>`;
-  return `<div class="hub-grid"><div class="hub-col">${campStoryMarkup(c,r,admin)}${campBalanceMarkup(c)}${admin?campaignGmBoardMarkup(c,members):''}${standings}${last}</div><div class="hub-col">${campaignRulesPanelMarkup(c,r)}${ev}${arts}${fv}${mine}</div></div>`;
+  return `<div class="hub-grid"><div class="hub-col">${campStoryMarkup(c,r,admin)}${campBalanceMarkup(c)}${admin?campaignGmBoardMarkup(c,members):''}${standings}${last}</div><div class="hub-col">${ev}${arts}${mine}</div></div>`;
 }
 // V-SCNPROGRESS: the campaign's scenarios (its 2D6 tables, two-player and
 // multiplayer, without the "lower rating picks" rows) and, per warband, how
