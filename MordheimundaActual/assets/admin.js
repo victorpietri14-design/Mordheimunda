@@ -2203,7 +2203,7 @@ function openHubFavoredEditor(cid){
 }
 // V-CAMPS (admin): camps, prologue and story arcs of a campaign.
 let campsEd=null;
-function openCampsEditor(cid){const c=campaignDetailCache.get(cid);if(!c)return;const d=c.definition||{};
+async function openCampsEditor(cid){let c=campaignDetailCache.get(cid);if(!c)return;const full=await campaignFullDefinition(cid,c.definition);if(full!==c.definition){c={...c,definition:full};campaignDetailCache.set(cid,c)}const d=c.definition||{};
   campsEd={cid,camps:JSON.parse(JSON.stringify(d.camps||{on:true,prologue:'',list:[]})),story:JSON.parse(JSON.stringify(d.story||{arcs:[]})),open:null};
   if(!Array.isArray(campsEd.camps.list))campsEd.camps.list=[];if(!Array.isArray(campsEd.story.arcs))campsEd.story.arcs=[];
   modalSticky=true;openModal(`<div id="campsEd" class="camps-ed"></div>`);campsEdRender();
