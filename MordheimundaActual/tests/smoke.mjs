@@ -2224,7 +2224,7 @@ await test('[desktop] campaign camps: fixed/neutral camp, story points with swee
     openCampsEditor('c-camps');const ed=!!document.querySelector('#campsEd input[type=color]');campsEdClose();
     delete raw.campaignId;delete raw.campaignCamp;delete raw.storyPaid;raw.gold=g0;campaignDetailCache.delete('c-camps');campaignBattlesCache.delete('c-camps');hubBattleDraft=null;save(true);
     return {neutralBefore:neutralBefore==='',neutralAfter:neutralAfter==='b',fixed:fixed==='a',bal:bal.b===7&&bal.a===0,paid:g1-g0===100&&g2===g1,
-      story:/Long ago/.test(story)&&/Camp A/.test(story)&&/Neutrals/.test(story),balance:/7 pts/.test(balance)&&/IN PROGRESS/.test(balance)&&/\?\?\?/.test(balance),
+      story:/Long ago/.test(story)&&/Camp A/.test(story)&&/Neutrals/.test(story),balance:/7 pts/.test(balance)&&/IN PROGRESS/.test(balance),
       form:/Vial/.test(form)&&/type="number"/.test(form),zones:/zone-locked/.test(map)&&/zone-active/.test(map)&&/\?\?\?/.test(map),ed}});
   expect(Object.values(out).every(Boolean),'camps: '+JSON.stringify(out));
 });
@@ -2269,6 +2269,27 @@ await test('[desktop] camps: a sub-faction can have its own camp, else the base 
     delete raw.activeSupplements;D.factions=D.factions.filter(f=>f.id!=='zz-sub');
     return {listed,baseCamp:baseCamp==='a',subCamp:subCamp==='b',inherit:inherit==='a',notNeutral:!neutral}});
   expect(Object.values(out).every(Boolean),'camp subs: '+JSON.stringify(out));
+});
+await test('[desktop] acts: act state drives its scenarios, per-act score, close with winner, outcome + act rules + NPCs in the next act',null,async page=>{
+  await seed(page);
+  await page.evaluate(()=>ensureAdminCode());
+  const out=await page.evaluate(()=>{const r=activeRoster();
+    SCENARIOS_CACHE=[...(SCENARIOS_CACHE||[]),{id:'s1',name:'Ambush',bandsMin:2,bandsMax:2,victory:{major:'W'}},{id:'s2',name:'Skink Priest',bandsMin:2,bandsMax:2,victory:{major:'W'},npcs:{mode:'all',list:[{id:'orig',name:'Orig',count:'1'}]}}];
+    const def={camps:{on:true,list:[{id:'v',name:'Vespacci',color:'#c9a646',factions:[]},{id:'j',name:'Jungle',color:'#5fae74',factions:[]}]},
+      story:{arcs:[{id:'a1',name:'Act One',state:'done',winner:'j',lore:'Poisoned pools',rules:'',outcomes:{j:{text:'Jade steles heal',rules:'[TABLE]\nD6|R\n1-6|ok\n[/TABLE]',npcs:{mode:'all',list:[{id:'kroxi',name:'Kroxigor',count:'4'}]}},v:{text:'Poison'}},episodes:[{id:'e1',scenarioId:'s1',attack:'j',defend:'v',objCount:3,objPts:1}]},
+        {id:'a2',name:'Act Two',state:'active',lore:'The war',rules:'Explosions each turn',outcomes:{},episodes:[{id:'e2',scenarioId:'s2',attack:'v',defend:'j',objCount:2,objPts:1}]},{id:'a3',name:'Act Three',state:'locked',episodes:[]}]}};
+    const c={id:'c-act',name:'L',members:[],definition:def};campaignDetailCache.set('c-act',c);
+    campaignBattlesCache.set('c-act',[{id:'b1',status:'confirmed',sides:[{rosterId:'x',result:'win',ep:'e1',camp:'j',obj:3},{rosterId:'y',result:'loss',ep:'e1',camp:'v',obj:1}]},{id:'b2',status:'confirmed',sides:[{rosterId:'x',result:'win',ep:'e2',camp:'v',obj:2},{rosterId:'y',result:'loss',ep:'e2',camp:'j',obj:0}]}]);
+    const eps=storyEpisodes(c);const st1=eps.find(e=>e.id==='e1').state,st2=eps.find(e=>e.id==='e2').state;
+    const s1=storyActScore(c,'a1').tot,s2=storyActScore(c,'a2').tot;const cur=storyActCurrent(c).id;const prev=storyActPrevOutcome(c,storyActById(c,'a2'));
+    const hit=storyActForScenario('s2');const ps=blankPlaySession();ps.scenarioId='s2';const onpc=window.scenarioNpcMarkup;let seenNpcs=null;window.scenarioNpcMarkup=(sc)=>{seenNpcs=sc.npcs;return ''};const secs=scenarioSections(SCENARIOS_CACHE.find(x=>x.id==='s2'),true,'',{ps});window.scenarioNpcMarkup=onpc;const html=secs.map(x=>x.title+x.body).join('');
+    const panel=campBalanceMarkup(c);const notInAct1=storyActForScenario('s1');
+    openCampsEditor('c-act');const ed=!!document.querySelector('#campsEd textarea');campsEdCloseAct(1);const closeUi=/Close the act|Clôturer l’acte/.test(document.getElementById('campsEd').innerHTML);campsEdClose();
+    campaignDetailCache.delete('c-act');campaignBattlesCache.delete('c-act');SCENARIOS_CACHE=SCENARIOS_CACHE.filter(x=>!['s1','s2'].includes(x.id));
+    return {states:st1==='done'&&st2==='active',score1:s1.j===3&&s1.v===1,score2:s2.v===2&&s2.j===0,cur:cur==='a2',prev:prev?.camp?.id==='j'&&/Jade/.test(prev.text)&&!!prev.npcs,
+      play:!!hit&&/Jade steles heal/.test(html)&&/Explosions each turn/.test(html)&&/Vespacci/.test(html),npcs:seenNpcs?.list?.[0]?.id==='kroxi',
+      panel:/Act Two/.test(panel)&&/The war/.test(panel)&&/Skink Priest/.test(panel)&&/\?\?\?/.test(panel),onlyActive:!notInAct1,ed,closeUi}});
+  expect(Object.values(out).every(Boolean),'acts: '+JSON.stringify(out));
 });
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
