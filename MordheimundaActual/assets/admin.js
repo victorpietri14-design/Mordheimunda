@@ -2492,8 +2492,28 @@ async function openCampaignEditor(id){
    <div class="eyebrow" style="margin-top:12px">${en?'1 · OPTIONAL RULES — one page each':'1 · RÈGLES OPTIONNELLES — une page chacune'}</div><div id="cePages">${campaignEditorPagesMarkup()}</div>
    <button type="button" class="button secondary" onclick="campaignEditorAddPage()">＋ ${en?'Add a page':'Ajouter une page'}</button>
    <p class="sheet-help">${en?'Same formatting as Rules: The Game (ALL-CAPS lines become headings, [TABLE]…[/TABLE] blocks, etc.).':'Même mise en forme que Règles : Le Jeu (lignes EN MAJUSCULES = titres, blocs [TABLE]…[/TABLE], etc.).'}</p>
-   <div class="custom-actions">${id&&c?.status==='draft'?`<button type="button" class="button danger-outline" onclick="deleteCampaign('${jsq(id)}')">🗑 ${en?'Delete':'Supprimer'}</button>`:''}<button type="button" class="button secondary" onclick="closeModal()">${en?'Cancel':'Annuler'}</button><button type="button" class="button primary" onclick="saveCampaignEditor()">${en?'Save':'Enregistrer'}</button></div></div>`);
+   <div class="custom-actions">${id&&c?.status==='draft'?`<button type="button" class="button danger-outline" onclick="deleteCampaign('${jsq(id)}')">🗑 ${en?'Delete':'Supprimer'}</button>`:''}${id?`<button type="button" class="button secondary" onclick="duplicateCampaign('${jsq(id)}')">⧉ ${en?'New instance':'Nouvelle instance'}</button>`:''}<button type="button" class="button secondary" onclick="closeModal()">${en?'Cancel':'Annuler'}</button><button type="button" class="button primary" onclick="saveCampaignEditor()">${en?'Save':'Enregistrer'}</button></div></div>`);
 }
+// V-CAMPDUP / V-CAMPINSTANCE: "New instance" makes a played copy of a base
+// campaign: same map, camps, acts, rules, settlements, scenario table,
+// artifacts and market stock, but none of the play state — acts start Locked
+// with no winner, GM events are cleared, no warband or battle is carried over.
+// The admin gives it a title; its name becomes "Title (Base campaign)". It is
+// linked to the base (definition.instanceOf), starts as a draft and has its
+// own join code. An instance of an instance still points at the base.
+function campaignInstanceDefinition(def){const d=JSON.parse(JSON.stringify(def&&typeof def==='object'?def:{}));delete d.events;d.featured=false;
+  const arcs=d.story&&Array.isArray(d.story.arcs)?d.story.arcs:[];arcs.forEach(a=>{if(!a||typeof a!=='object')return;a.state='locked';delete a.winner;delete a.closedAt;(Array.isArray(a.episodes)?a.episodes:[]).forEach(e=>{if(e&&typeof e==='object')e.state='locked'})});
+  return d}
+async function duplicateCampaign(id){
+  const en=siteLanguage==='en';let c=null;try{c=(await window.MordheimundaAPI.adminCampaign(id))?.campaign}catch(e){toast(authError(e,en));return}if(!c)return;
+  const baseId=c.definition?.instanceOf||c.id,baseName=c.definition?.instanceOf?(c.definition.instanceOfName||c.name):c.name;
+  const title=String(await sitePrompt(en?`Title of the new instance of ${baseName} (e.g. The Corrupting Gold). It copies the set-up, without warbands, battles or act results.`:`Titre de la nouvelle instance de ${baseName} (ex. The Corrupting Gold). Elle reprend le réglage, sans bandes, batailles ni résultats d’actes.`,'')||'').trim();if(!title)return;
+  const definition={...campaignInstanceDefinition(c.definition),instanceOf:baseId,instanceOfName:baseName};
+  let res;try{res=await window.MordheimundaAPI.adminCreateCampaign({name:`${title} (${baseName})`,color:c.color||'#ff8a3d',definition})}catch(e){toast(authError(e,en));return}
+  const nc=res?.campaign;if(!nc)return;
+  try{const m=await window.MordheimundaAPI.campaignMarket(id);const stock=m?.initial||m?.stock;if(stock&&typeof stock==='object'&&Object.keys(stock).length)await window.MordheimundaAPI.adminStockCampaignMarket(nc.id,stock)}catch(e){}
+  closeModal();campaignsCache=null;campaignListStale=true;adminCampaignsCache=null;campaignDetailCache.delete(nc.id);navigateApp('/rules/campaign/'+encodeURIComponent(nc.id));
+  toast(en?'Instance created as a draft: publish it when ready':'Instance créée en brouillon : publie-la quand elle est prête')}
 function campaignEditorPagesMarkup(){const en=siteLanguage==='en';const pages=campaignEditorDraft?.pages||[];return pages.map((p,i)=>`<div class="campaign-editor-page" data-i="${i}"><div class="campaign-editor-page-head"><input class="cePageTitle" value="${esc(p.title||'')}" placeholder="${en?'Page title':'Titre de la page'}"><button type="button" class="equipment-action" title="${en?'Up':'Monter'}" onclick="campaignEditorMovePage(${i},-1)" ${i?'':'disabled'}>↑</button><button type="button" class="equipment-action" title="${en?'Down':'Descendre'}" onclick="campaignEditorMovePage(${i},1)" ${i<pages.length-1?'':'disabled'}>↓</button><button type="button" class="equipment-action remove" title="${en?'Remove':'Retirer'}" onclick="campaignEditorRemovePage(${i})">🗑</button></div><textarea class="cePageText wide-textarea" rows="6">${esc(p.text||'')}</textarea></div>`).join('')||`<p class="muted">${en?'No optional rule page yet.':'Aucune page de règle optionnelle.'}</p>`}
 function campaignEditorSync(){if(!campaignEditorDraft)return;document.querySelectorAll('.campaign-editor-page').forEach(el=>{const p=campaignEditorDraft.pages[Number(el.dataset.i)];if(p){p.title=el.querySelector('.cePageTitle').value;p.text=el.querySelector('.cePageText').value}})}
 function campaignEditorRefresh(){const box=$('#cePages');if(box)box.innerHTML=campaignEditorPagesMarkup()}
