@@ -2303,6 +2303,22 @@ await test('[server] act outcomes stay hidden from players until the act is clos
     const p=f(def);return {hidden:!('outcomes' in p.story.arcs[0]),winnerOnly:JSON.stringify(p.story.arcs[1].outcomes)==='{"y":{"text":"Y2"}}',untouched:!!def.story.arcs[0].outcomes}},m?m[0]:'');
   expect(out.skip||(out.hidden&&out.winnerOnly&&out.untouched),'act secrets: '+JSON.stringify(out));
 });
+await test('[desktop] a new campaign instance copies the set-up and market, none of the play state, and is hidden from Rules: Campaign',null,async page=>{
+  const out=await page.evaluate(async()=>{const api=window.MordheimundaAPI;const keep={a:api.adminCampaign,c:api.adminCreateCampaign,m:api.campaignMarket,s:api.adminStockCampaignMarket,p:window.sitePrompt,n:window.navigateApp};
+    const def={map:{image:'x.png',pins:[{act:'a1',x:1,y:2}]},camps:{on:true,list:[{id:'v',name:'Vespacci'}]},settlements:[{id:'s1',name:'Skeggi'}],scenarioTable:[{roll:'2',id:'sc'}],events:[{id:'e',title:'Storm'}],featured:true,
+      story:{arcs:[{id:'a1',name:'Act One',state:'done',winner:'v',closedAt:1,lore:'L',outcomes:{v:{text:'T'}},episodes:[{id:'e1',scenarioId:'sc',state:'done'}]},{id:'a2',state:'active',episodes:[]}]}};
+    let sent=null,stocked=null,went='';
+    api.adminCampaign=async()=>({campaign:{id:'old',name:'Lustria',color:'#123456',definition:def}});
+    api.adminCreateCampaign=async p=>{sent=p;return {campaign:{id:'new'}}};api.campaignMarket=async()=>({initial:{sword:5},stock:{sword:1}});api.adminStockCampaignMarket=async(id,st)=>{stocked={id,st}};
+    window.sitePrompt=async()=>'The Corrupting Gold';window.navigateApp=u=>{went=u};
+    try{await duplicateCampaign('old')}finally{api.adminCampaign=keep.a;api.adminCreateCampaign=keep.c;api.campaignMarket=keep.m;api.adminStockCampaignMarket=keep.s;window.sitePrompt=keep.p;window.navigateApp=keep.n}
+    const d=sent?.definition||{};const a=d.story?.arcs||[];
+    const keepC=campaignsCache;campaignsCache=[{id:'old',name:'Lustria',status:'published',definition:{}},{id:'new',name:'The Corrupting Gold (Lustria)',status:'draft',definition:{instanceOf:'old',instanceOfName:'Lustria'}}];const base=campaignBaseList().map(x=>x.id).join(),chips=campaignInstancesMarkup(campaignsCache[0]),back=campaignInstancesMarkup(campaignsCache[1]);campaignsCache=keepC;
+    return {name:sent?.name==='The Corrupting Gold (Lustria)'&&sent.color==='#123456'&&d.instanceOf==='old'&&d.instanceOfName==='Lustria',list:base==='old'&&/The Corrupting Gold/.test(chips)&&/Lustria/.test(back),setup:d.map?.pins?.[0]?.act==='a1'&&d.camps?.list?.length===1&&d.settlements?.length===1&&d.scenarioTable?.length===1&&a[0]?.lore==='L'&&!!a[0]?.outcomes?.v,
+      reset:a.every(x=>x.state==='locked')&&!('winner' in a[0])&&!('closedAt' in a[0])&&a[0].episodes[0].state==='locked'&&!d.events&&d.featured===false,
+      source:def.story.arcs[0].state==='done'&&def.events.length===1,market:stocked?.id==='new'&&stocked.st.sword===5,went:/new/.test(went)}});
+  expect(Object.values(out).every(Boolean),'duplicate: '+JSON.stringify(out));
+});
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
     state.customFighters=[{customFighterId:'dp-s',name:'Zorvak the Unbound',type:'Hired Sword',hiredSword:true,dramatis:true,cost:80,upkeep:0,max:1,profile:[5,4,4,4,3,2,4,1,8,7,7,7],ruleNames:[],skillAccess:{},magicAccess:{},defaultEquipment:[],hsChoices:[],hsFactions:[],hsExcluded:[],dpRules:[{name:'Gloomwalker',text:'Ignores difficult ground.'}]}];

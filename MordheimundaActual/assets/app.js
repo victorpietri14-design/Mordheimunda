@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0927.0';
+const APP_BUILD='110.0928.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -5038,6 +5038,7 @@ function openHubEventEditor(...a){return adminLazyCall('openHubEventEditor',this
 function openHubFavoredEditor(...a){return adminLazyCall('openHubFavoredEditor',this,a)}
 function openCampMapEditor(...a){return adminLazyCall('openCampMapEditor',this,a)}
 function openCampsEditor(...a){return adminLazyCall('openCampsEditor',this,a)}
+function duplicateCampaign(...a){return adminLazyCall('duplicateCampaign',this,a)}
 function hubAdminConfirm(...a){return adminLazyCall('hubAdminConfirm',this,a)}
 function importLustriaConditions(...a){return adminLazyCall('importLustriaConditions',this,a)}
 function importLustriaExploration(...a){return adminLazyCall('importLustriaExploration',this,a)}
@@ -5061,7 +5062,7 @@ function adminConvertMedia(...a){return adminLazyCall('adminConvertMedia',this,a
 function openGreatQuestEditor(...a){return adminLazyCall('openGreatQuestEditor',this,a)}
 function addAdminWarriorRule(...a){return adminLazyCall('addAdminWarriorRule',this,a)}
 function removeAdminWarriorRule(...a){return adminLazyCall('removeAdminWarriorRule',this,a)}
-["openAdminWeaponEditFromRef","openRuleTableEditor","adminSupportSearchUI","activeAdminEditData","adminDeletePublishedEquipment","adminDeleteWeaponForAll","openSkillTreeOverrideEditor","openDomainOverrideEditor","openRaceTagEditor","openFactionCategoryEditor","openRuleGroupsEditor","openAdminWeaponEdit","newAdminWeapon","toggleAdminWeaponHidden","adminWeaponFormMarkup","saveAdminWarbandRules","saveAdminWarrior","adminWarriorFormMarkup","saveAdminEquipment","adminWarbandRulesPanel","adminDeleteSkillTree","adminAddSpellToDomain","openHomeEventEditor","openHomeNewsEditor","mapBuilderClamp","mapBuilderLocalXY","mapBuilderItemDown","mapBuilderHandleDown","mapBuilderCanvasDown","openScenarioEditor","initScenarioEditorAutoGrow","openHubEventEditor","openHubFavoredEditor","openCampMapEditor","hubAdminConfirm","importLustriaConditions","importLustriaExploration","importLustriaRulePages","openExplorationEntryEditor","openHazardEditor","openWeatherEditor","openScenarioTableEditor","importLustriaScenarioTable","openCampaignPageEditor","openCampaignArtifactEditor","saveCampaignArtifactsIntro","importLustriaArtifacts","openSettlementEditor","openOutsiderPenaltyEditor","importLustriaSettlements","openCampaignEditor","openSpellWeaponProfileEditor","adminDeleteError","adminConvertMedia","openGreatQuestEditor","addAdminWarriorRule","removeAdminWarriorRule"].forEach(n=>{try{window[n].__adminStub=true}catch(e){}});
+["openAdminWeaponEditFromRef","openRuleTableEditor","adminSupportSearchUI","activeAdminEditData","adminDeletePublishedEquipment","adminDeleteWeaponForAll","openSkillTreeOverrideEditor","openDomainOverrideEditor","openRaceTagEditor","openFactionCategoryEditor","openRuleGroupsEditor","openAdminWeaponEdit","newAdminWeapon","toggleAdminWeaponHidden","adminWeaponFormMarkup","saveAdminWarbandRules","saveAdminWarrior","adminWarriorFormMarkup","saveAdminEquipment","adminWarbandRulesPanel","adminDeleteSkillTree","adminAddSpellToDomain","openHomeEventEditor","openHomeNewsEditor","mapBuilderClamp","mapBuilderLocalXY","mapBuilderItemDown","mapBuilderHandleDown","mapBuilderCanvasDown","openScenarioEditor","initScenarioEditorAutoGrow","openHubEventEditor","openHubFavoredEditor","openCampMapEditor","hubAdminConfirm","importLustriaConditions","importLustriaExploration","importLustriaRulePages","openExplorationEntryEditor","openHazardEditor","openWeatherEditor","openScenarioTableEditor","importLustriaScenarioTable","openCampaignPageEditor","openCampaignArtifactEditor","saveCampaignArtifactsIntro","importLustriaArtifacts","openSettlementEditor","openOutsiderPenaltyEditor","importLustriaSettlements","openCampaignEditor","duplicateCampaign","openSpellWeaponProfileEditor","adminDeleteError","adminConvertMedia","openGreatQuestEditor","addAdminWarriorRule","removeAdminWarriorRule"].forEach(n=>{try{window[n].__adminStub=true}catch(e){}});
 setTimeout(()=>{try{if(isAdminSession())ensureAdminCode().catch(()=>{})}catch(e){}},1500);
 let adminCodeLoading=null;
 function ensureAdminCode(){if(typeof adminReal==='function')return Promise.resolve();if(adminCodeLoading)return adminCodeLoading;
@@ -6717,7 +6718,7 @@ function searchMoreGroups(q,en,add){
   add('tools',en?'Tools':'Outils',tr(()=>typeof MANUAL_TOOLS==='undefined'?[]:MANUAL_TOOLS.map((t,i)=>({score:Math.max(searchScore(q,en?t[1]:t[2]),searchScore(q,'',(en?t[3]:t[4]))?12:0),title:en?t[1]:t[2],sub:en?t[3]:t[4],go:()=>manualRun(i)})).filter(o=>o.score>0).sort((a,b)=>b.score-a.score).slice(0,5)));
   add('pages',en?'Pages':'Pages',tr(()=>SEARCH_PAGES.filter(p=>p[0]!=='admin'||isAdminSession()).map(([k,a,b,kw])=>({score:Math.max(searchScore(q,en?a:b),searchScore(q,en?b:a)*0.9|0,searchScore(q,'',kw)?15:0),title:en?a:b,sub:APP_ROUTES[k],go:()=>navigateApp(APP_ROUTES[k])}))));
   add('hiredSwords','Hired Swords · Dramatis Personae',tr(()=>hiredSwordRawList().map(w=>{const rules=(Array.isArray(w.dpRules)?w.dpRules:[]).map(r=>`${r.name||''} ${r.text||''}`).join(' ');const body=[rules,w.dpLore||'',w.specialRules&&searchDeepText(w.specialRules),(w.defaultEquipment||[]).map(e=>e?.name||e).join(' '),(Array.isArray(w.dpWeapons)?w.dpWeapons:[]).map(d=>`${d.name||''} ${d.rulesText||''}`).join(' '),(w.skills||[]).map(e=>e?.name||e).join(' ')].join(' ');const sc=searchScore(q,w.name,body);return {score:sc?sc+3:0,title:w.name,sub:(w.dramatis?'Dramatis Personae':'Hired Sword')+(sc<50?' · '+searchSnippet(body,q):''),go:()=>navigateApp('/rules/warbands/'+(w.dramatis?'dramatis-personae':'hired-swords'))}})));
-  const camp=[];tr(()=>campaignListAll()).forEach(c0=>{const c=campaignDetailCache.get(c0.id)||c0;const d=c.definition||{};const base='/rules/campaign/'+encodeURIComponent(c.id);
+  const camp=[];tr(()=>campaignBaseList()).forEach(c0=>{const c=campaignDetailCache.get(c0.id)||c0;const d=c.definition||{};const base='/rules/campaign/'+encodeURIComponent(c.id);
     const sc=searchScore(q,c.name||c0.name||'',d.description);if(sc)camp.push({score:sc,title:c.name||c0.name,sub:(en?'Campaign':'Campagne')+(sc<50?' · '+searchSnippet(d.description,q):''),go:()=>navigateApp(base)});
     (Array.isArray(d.pages)?d.pages:[]).forEach((p,i)=>{const t=String(p.title||'');const url=base+'/'+encodeURIComponent('rule-'+(p.id||i));const s=searchScore(q,t.replace(/^[\d.]+\s*/,''),p.text);if(s)camp.push({score:s,title:t,sub:(c.name||'')+(s<50?' · '+searchSnippet(p.text,q):''),go:()=>navigateApp(url)});
       searchTextHeads(p.text).forEach(h=>{const hs=searchScore(q,searchHeadCore(h.label),h.body);if(hs>=50)camp.push({score:hs+1,title:h.label,sub:`${c.name||''} · ${t}`,go:()=>{navigateApp(url);searchFlashHeading(h.label)}})})});
@@ -11917,6 +11918,17 @@ function loadMyCampaignEntries(view){campaignLoad('mine',async()=>{
   // made on another device, a campaign deleted meanwhile…).
   let changed=false;(state.rosters||[]).forEach(r=>{const e=myCampaignEntriesCache.find(x=>x.rosterId===r.id&&!x.leftAt);const want=e?e.campaignId:null;if((r.campaignId||null)!==want){r.campaignId=want;r.campaignName=e?.campaignName||null;r.campaignColor=e?.campaignColor||null;changed=true}});
   if(changed)save(true);campaignRerender(view)})}
+// V-CAMPINSTANCE: an instance is a played copy of a base campaign (e.g.
+// "The Corrupting Gold (Lustria)"), made with "New instance". It keeps the set-up
+// (definition.instanceOf = the base campaign id) but is left out of Rules:
+// Campaign, search and the artifact lists, so each base campaign is shown once;
+// its instances are listed on the base campaign's page.
+function campaignIsInstance(c){return !!c?.definition?.instanceOf}
+function campaignBaseList(){return campaignListAll().filter(c=>!campaignIsInstance(c))}
+function campaignInstancesMarkup(c){const en=siteLanguage==='en';const link=(x,label)=>{const href='/rules/campaign/'+encodeURIComponent(x.id);return `<a class="camp-inst-chip" href="${href}" onclick="event.preventDefault();navigateApp('${jsq(href)}')">${esc(label||x.name||'')}${x.status!=='published'?` <small>${en?'draft':'brouillon'}</small>`:''}</a>`};
+  if(campaignIsInstance(c)){const b=campaignListAll().find(x=>x.id===c.definition.instanceOf);const nm=b?.name||c.definition.instanceOfName||'';return nm?`<p class="camp-instances"><span>${en?'Instance of':'Instance de'}</span>${b?link(b,nm):`<b>${esc(nm)}</b>`}</p>`:''}
+  const l=campaignListAll().filter(x=>x.definition?.instanceOf===c.id);if(!l.length)return '';
+  return `<p class="camp-instances"><span>${en?'Instances of this campaign':'Instances de cette campagne'}</span>${l.map(x=>link(x)).join('')}</p>`}
 function campaignListAll(){const pub=campaignsCache||[];const adm=isAdminEditUI()?(adminCampaignsCache||[]):[];const ids=new Set(pub.map(c=>c.id));return [...pub,...adm.filter(c=>!ids.has(c.id))]}
 // V-CAMPCARD (mockup A): the featured campaign is a wide banner — its
 // picture (definition.cover {id,pos}) with the title on it — and the others
@@ -11930,7 +11942,7 @@ function campaignBannerMarkup(c){const en=siteLanguage==='en';const col=campaign
 function campaignCardMarkup(c){const col=campaignColor(c);const href=`/rules/campaign/${encodeURIComponent(c.id)}`;return `<a class="camp-card" href="${href}" onclick="event.preventDefault();navigateApp('${jsq(href)}')" style="--cc:${col}"><div class="camp-card-pic">${campaignCoverMarkup(c,'camp-card-img')}</div><div class="camp-card-body"><div class="camp-card-top"><b>${esc(c.name)}</b>${campaignTagMarkup(c)}</div><small>${esc(campaignMembersLabel(c))}</small></div></a>`}
 function rulesCampaign(){
   const en=siteLanguage==='en';if(campaignsCache===null||campaignListStale)loadCampaignList('rulesCampaign');
-  const list=campaignListAll();const admin=isAdminEditUI();
+  const list=campaignBaseList();const admin=isAdminEditUI();
   $('#content').innerHTML=`<div class="ref-page"><div class="rules-head"><h1 class="rules-page-title">${en?'Rules: Campaign':'Règles : Campagne'}</h1><button type="button" class="learn-entry" onclick="guideOpen('camp')">🧭 ${en?'New to campaigns? <b>How a campaign works</b>: join, play, after each game':'Nouveau en campagne ? <b>Comment marche une campagne</b> : rejoindre, jouer, après chaque partie'} ›</button><p>${en?'Every campaign, with its optional rules and what changes for the warbands that join it.':'Toutes les campagnes, avec leurs règles optionnelles et ce qui change pour les bandes qui les rejoignent.'}</p></div>
    ${admin?`<div class="custom-actions" style="justify-content:flex-start"><button type="button" class="button primary" onclick="openCampaignEditor(null)">＋ ${en?'Create a campaign':'Créer une campagne'}</button></div>`:''}
    ${campaignsCache===null?`<div class="empty">${en?'Loading…':'Chargement…'}</div>`:list.length?(()=>{const pub=list.filter(c=>c.status==='published');const feat=pub.find(c=>c.definition?.featured)||pub[0]||list[0];const rest=list.filter(c=>c!==feat);return `${campaignBannerMarkup(feat)}${rest.length?`<div class="camp-card-grid">${rest.map(campaignCardMarkup).join('')}</div>`:''}`})():`<div class="empty large"><strong>${en?'No campaign yet.':'Aucune campagne pour l’instant.'}</strong></div>`}</div>`;
@@ -12014,7 +12026,7 @@ function artifactResolved(a){const base=a?.base?campaignArtifactBaseItem(a.base)
 function artifactRenameMap(){const m=new Map();try{campaignListAll().forEach(c0=>{const c=campaignDetailCache.get(c0.id)||c0;const r=c.definition?.artifactRenames;if(r&&typeof r==='object')Object.entries(r).forEach(([o,n])=>{if(o&&n)m.set(normName(o),String(n))})})}catch(e){}return m}
 function artifactCurrentName(n){const m=artifactRenameMap();let cur=String(n||''),k=normName(cur),i=0;while(m.has(k)&&i++<10){cur=m.get(k);k=normName(cur)}return cur}
 function artifactAllList(){const out=[];const seen=new Set();const slots=new Set();const add=(a,camp,cid)=>{if(!a?.name)return;const k=normName(a.name);if(seen.has(k))return;seen.add(k);out.push({...a,campaign:camp||'',campaignId:cid||''})};
-  try{campaignListAll().forEach(c0=>{const c=campaignDetailCache.get(c0.id)||c0;(Array.isArray(c.definition?.artifacts)?c.definition.artifacts:[]).forEach(a=>{add(a,c.name||c0.name,c0.id);if(a?.roll)slots.add(`${a.table||'minor'}|${String(a.roll).trim()}`)})})}catch(e){}
+  try{campaignBaseList().forEach(c0=>{const c=campaignDetailCache.get(c0.id)||c0;(Array.isArray(c.definition?.artifacts)?c.definition.artifacts:[]).forEach(a=>{add(a,c.name||c0.name,c0.id);if(a?.roll)slots.add(`${a.table||'minor'}|${String(a.roll).trim()}`)})})}catch(e){}
   const renamed=artifactRenameMap();LUSTRIA_ARTIFACTS.forEach(a=>{if(renamed.has(normName(a.name))||slots.has(`${a.table||'minor'}|${String(a.roll||'').trim()}`))return;add(a,'Lustria','')});return out}
 function artifactByName(n){const k=normName(artifactCurrentName(n));return k?artifactAllList().find(a=>normName(a.name)===k)||null:null}
 function artifactRefText(a){const en=siteLanguage==='en';const r=artifactResolved(a);const p=r.weapon&&r.profile?r.profile:null;
@@ -12213,7 +12225,7 @@ async function confirmJoinCampaign(){
     const c=res?.campaign;r.campaignId=c?.id||joinCampaignTarget;r.campaignName=c?.name||null;r.campaignColor=c?.color||null;
     logHistory(r,'settings',en?`Joined the campaign <b>${esc(r.campaignName||'')}</b>`:`A rejoint la campagne <b>${esc(r.campaignName||'')}</b>`);save(true);closeModal();
     campaignDetailCache.delete(r.campaignId);myCampaignEntriesCache=null;campaignsCache=null;campaignListStale=true;pushCampaignEntryStats(r,true);renderCurrentRoute();toast(en?`⚑ ${r.name} joined ${r.campaignName||'the campaign'}`:`⚑ ${r.name} a rejoint ${r.campaignName||'la campagne'}`);
-  }catch(e){const code=String(e?.message||e);toast(/ALREADY_IN_A_CAMPAIGN/.test(code)?(en?'This warband is already in another campaign':'Cette bande est déjà dans une autre campagne'):/CODE_NOT_FOUND/.test(code)?(en?'Unknown code':'Code inconnu'):authError(e,en))}
+  }catch(e){const code=String(e?.message||e);toast(/ALREADY_IN_A_CAMPAIGN/.test(code)?(en?`${r.name} is already in another campaign${r.campaignName?` (${r.campaignName})`:''}: leave it first, a warband plays in one campaign at a time`:`${r.name} est déjà dans une autre campagne${r.campaignName?` (${r.campaignName})`:''} : quitte-la d’abord, une bande joue dans une seule campagne à la fois`):/CODE_NOT_FOUND/.test(code)?(en?'Unknown code':'Code inconnu'):authError(e,en))}
 }
 // Admin: withdraw any warband from a campaign (its player's copy drops the
 // campaign link on its next sync; the entry's history stays on the server).
@@ -17667,7 +17679,7 @@ let customTreeCardsOpen=new Set();
 let customFighterHSMode=false;
 // V-ARTCUSTOM: Custom › Artifacts (admin): every campaign's artifacts, to add or edit.
 let customArtifactCamp='';
-function customArtifactsMarkup(){const en=siteLanguage==='en';const camps=campaignListAll();if(!campaignsCache)loadCampaignList('custom');camps.forEach(c=>{if(!campaignDetailCache.has(c.id))loadCampaignDetail(c.id,'custom')});
+function customArtifactsMarkup(){const en=siteLanguage==='en';const camps=campaignBaseList();if(!campaignsCache)loadCampaignList('custom');camps.forEach(c=>{if(!campaignDetailCache.has(c.id))loadCampaignDetail(c.id,'custom')});
   if(!camps.length)return `<p class="muted">${en?'Loading the campaigns…':'Chargement des campagnes…'}</p>`;
   if(!camps.some(c=>c.id===customArtifactCamp))customArtifactCamp=camps[0].id;const c=campaignDetailCache.get(customArtifactCamp)||camps.find(x=>x.id===customArtifactCamp);
   const own=(Array.isArray(c?.definition?.artifacts)?c.definition.artifacts:[]).map(a=>({...a,campaign:c.name||'',campaignId:customArtifactCamp}));
