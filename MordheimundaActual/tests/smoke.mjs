@@ -2224,7 +2224,7 @@ await test('[desktop] campaign camps: fixed/neutral camp, story points with swee
     await openCampsEditor('c-camps');const ed=!!document.querySelector('#campsEd input[type=color]');campsEdClose();
     delete raw.campaignId;delete raw.campaignCamp;delete raw.storyPaid;raw.gold=g0;campaignDetailCache.delete('c-camps');campaignBattlesCache.delete('c-camps');hubBattleDraft=null;save(true);
     return {neutralBefore:neutralBefore==='',neutralAfter:neutralAfter==='b',fixed:fixed==='a',bal:bal.b===7&&bal.a===0,paid:g1-g0===100&&g2===g1,
-      story:/Long ago/.test(story)&&/Camp A/.test(story)&&/Neutrals/.test(story),balance:/7 pts/.test(balance)&&/IN PROGRESS/.test(balance),
+      story:/Long ago/.test(story)&&/Camp A/.test(story)&&/class="camp-band neutral"/.test(story)&&/Other/.test(story)&&!/camp-facs">[^<]*Zz/.test(story),balance:/7 pts/.test(balance)&&/IN PROGRESS/.test(balance),
       form:/Vial/.test(form)&&/type="number"/.test(form),zones:/zone-locked/.test(map)&&/zone-active/.test(map)&&/\?\?\?/.test(map),ed}});
   expect(Object.values(out).every(Boolean),'camps: '+JSON.stringify(out));
 });
