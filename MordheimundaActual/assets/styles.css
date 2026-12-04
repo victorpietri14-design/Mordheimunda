@@ -6761,3 +6761,4 @@ body:has(#fighterNav) #content{padding-bottom:72px}
 
 /* V-ARTCONTEST */
 .hub-contested{border:1px solid #b5452f;background:rgba(181,69,47,.10);border-radius:10px;padding:9px 11px;margin:0 0 10px;display:flex;flex-direction:column;gap:4px;font-size:13px}.hub-contested small{opacity:.8;line-height:1.4}
+.camp-join-warn{border:1px solid #b5452f;background:rgba(181,69,47,.10);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4}

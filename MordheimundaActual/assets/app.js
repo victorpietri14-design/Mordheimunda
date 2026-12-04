@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0929.0';
+const APP_BUILD='110.0930.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -12221,11 +12221,12 @@ function setCampaignResidence(sid){
 let joinCampaignTarget=null;
 function openJoinCampaign(campaignId,presetRosterId){
   const en=siteLanguage==='en';joinCampaignTarget=campaignId||null;const rosters=(state.rosters||[]);
-  const opts=rosters.map(r=>`<option value="${esc(r.id)}" ${r.id===presetRosterId?'selected':''} ${r.campaignId&&r.campaignId!==campaignId?'disabled':''}>${esc(r.name)}${r.campaignId?` — ${esc(r.campaignName||(en?'in a campaign':'en campagne'))}`:''}</option>`).join('');
-  openModal(`<div class="wc-dialog"><div class="eyebrow">${en?'CAMPAIGN':'CAMPAGNE'}</div><h2>${en?'Enter a warband':'Inscrire une bande'}</h2>${campaignId?'':`<label class="custom-field wide"><span>${en?'Campaign code':'Code de campagne'}</span><input id="joinCampaignCode" placeholder="XXXXXX" style="text-transform:uppercase"></label>`}${rosters.length?`<label class="custom-field wide"><span>${en?'Warband':'Bande'}</span><select id="joinCampaignRoster">${opts}</select></label><p class="sheet-help">${en?'A warband is in one campaign at a time. You can enter several of your warbands.':'Une bande est dans une seule campagne à la fois. Tu peux inscrire plusieurs de tes bandes.'}</p>`:`<p class="muted">${en?'Create a warband first.':'Crée d’abord une bande.'}</p>`}<div class="custom-actions"><button type="button" class="button secondary" onclick="closeModal()">${en?'Cancel':'Annuler'}</button>${rosters.length?`<button type="button" class="button primary" onclick="confirmJoinCampaign()">${en?'Join':'Rejoindre'}</button>`:''}</div></div>`);
+  const free=rosters.filter(r=>!r.campaignId||r.campaignId===campaignId);const pre=free.some(r=>r.id===presetRosterId)?presetRosterId:free[0]?.id;
+  const opts=rosters.map(r=>`<option value="${esc(r.id)}" ${r.id===pre?'selected':''} ${r.campaignId&&r.campaignId!==campaignId?'disabled':''}>${esc(r.name)}${r.campaignId?` — ${esc(r.campaignName||(en?'in a campaign':'en campagne'))}`:''}</option>`).join('');
+  openModal(`<div class="wc-dialog"><div class="eyebrow">${en?'CAMPAIGN':'CAMPAGNE'}</div><h2>${en?'Enter a warband':'Inscrire une bande'}</h2>${campaignId?'':`<label class="custom-field wide"><span>${en?'Campaign code':'Code de campagne'}</span><input id="joinCampaignCode" placeholder="XXXXXX" style="text-transform:uppercase"></label>`}${rosters.length?`<label class="custom-field wide"><span>${en?'Warband':'Bande'}</span><select id="joinCampaignRoster">${opts}</select></label><p class="sheet-help">${en?'A warband is in one campaign at a time. You can enter several of your warbands.':'Une bande est dans une seule campagne à la fois. Tu peux inscrire plusieurs de tes bandes.'}</p>${free.length?'':`<p class="camp-join-warn">${en?'All your warbands are already in a campaign. Leave the other campaign first (its campaign page › Leave the campaign), or create a new warband.':'Toutes tes bandes sont déjà dans une campagne. Quitte d’abord l’autre campagne (sa page de campagne › Quitter la campagne), ou crée une nouvelle bande.'}</p>`}`:`<p class="muted">${en?'Create a warband first.':'Crée d’abord une bande.'}</p>`}<div class="custom-actions"><button type="button" class="button secondary" onclick="closeModal()">${en?'Cancel':'Annuler'}</button>${free.length?`<button type="button" class="button primary" onclick="confirmJoinCampaign()">${en?'Join':'Rejoindre'}</button>`:''}</div></div>`);
 }
 async function confirmJoinCampaign(){
-  const en=siteLanguage==='en';const rid=$('#joinCampaignRoster')?.value;const r=(state.rosters||[]).find(x=>x.id===rid);if(!r)return;
+  const en=siteLanguage==='en';const rid=$('#joinCampaignRoster')?.value;const r=(state.rosters||[]).find(x=>x.id===rid);if(!r){toast(en?'Choose a warband':'Choisis une bande');return}
   const f=faction(r);const payload={rosterId:r.id,rosterName:r.name,faction:f?.displayName||r.factionId||''};
   try{
     const res=joinCampaignTarget?await window.MordheimundaAPI.joinCampaign(joinCampaignTarget,payload):await window.MordheimundaAPI.joinCampaignByCode({...payload,code:($('#joinCampaignCode')?.value||'').trim().toUpperCase()});
