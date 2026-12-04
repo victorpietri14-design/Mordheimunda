@@ -2325,6 +2325,12 @@ await test('[desktop] an artifact held by two warbands of a campaign is shown as
     return {one:l.length===1&&l[0].name==='Jaguar Mace'&&l[0].holders.length===2,html:/Alpha/.test(html)&&/Beta/.test(html)&&/Jaguar Mace/.test(html),held:held.has(normName('Jaguar Mace'))&&held.has(normName('Magic Arrows')),none:campaignContestedMarkup({members:[]})===''}});
   expect(Object.values(out).every(Boolean),'contested: '+JSON.stringify(out));
 });
+await test('[desktop] joining a campaign: warbands already in another campaign are greyed and the dialog says to leave it first',null,async page=>{
+  const out=await page.evaluate(()=>{const keep=state.rosters;try{state.rosters=[{id:'rA',name:'Busy',factionId:'x',fighters:[],reserve:[],campaignId:'other',campaignName:'Lustria'}];openJoinCampaign(null);const h=document.getElementById('modal')?.innerHTML||'';closeModal();
+    state.rosters=[...state.rosters,{id:'rB',name:'Free',factionId:'x',fighters:[],reserve:[]}];openJoinCampaign(null);const sel=document.getElementById('joinCampaignRoster')?.value;const h2=document.getElementById('modal')?.innerHTML||'';closeModal();
+    return {warn:/already in a campaign|déjà dans une campagne/.test(h),noJoin:!/confirmJoinCampaign/.test(h),sel:sel==='rB',join:/confirmJoinCampaign/.test(h2)}}finally{state.rosters=keep}});
+  expect(Object.values(out).every(Boolean),'join dialog: '+JSON.stringify(out));
+});
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
     state.customFighters=[{customFighterId:'dp-s',name:'Zorvak the Unbound',type:'Hired Sword',hiredSword:true,dramatis:true,cost:80,upkeep:0,max:1,profile:[5,4,4,4,3,2,4,1,8,7,7,7],ruleNames:[],skillAccess:{},magicAccess:{},defaultEquipment:[],hsChoices:[],hsFactions:[],hsExcluded:[],dpRules:[{name:'Gloomwalker',text:'Ignores difficult ground.'}]}];

@@ -407,7 +407,7 @@ function campaignSections(c){const en=siteLanguage==='en';const d=c?.definition|
 const campaignNavOpen=new Map();
 function toggleCampaignNavGroup(key,wasOpen){campaignNavOpen.set(key,!wasOpen);render('campaignDetail')}
 function campaignDetail(){
-  const en=siteLanguage==='en';const id=currentCampaignId;const c=campaignDetailCached(id);if(c&&!campaignDetailFresh.has(id))loadCampaignDetail(id,'campaignDetail');
+  const en=siteLanguage==='en';const id=currentCampaignId;if(campaignsCache===null||campaignListStale)loadCampaignList('campaignDetail');const c=campaignDetailCached(id);if(c&&!campaignDetailFresh.has(id))loadCampaignDetail(id,'campaignDetail');
   if(!c){loadCampaignDetail(id,'campaignDetail');$('#content').innerHTML=`<div class="empty large">${en?'Loading…':'Chargement…'}</div>`;return}
   if(c.missing){$('#content').innerHTML=`<div class="empty large"><strong>${en?'Campaign not found.':'Campagne introuvable.'}</strong><span><a href="#" onclick="navigateApp('/rules/campaign');return false;">${en?'← Back to Rules: Campaign':'← Retour à Règles : Campagne'}</a></span></div>`;return}
   const col=campaignColor(c);const secs=campaignSections(c);const cur=secs.find(x=>x.id===currentCampaignPage)||secs[0];const admin=isAdminEditUI();
