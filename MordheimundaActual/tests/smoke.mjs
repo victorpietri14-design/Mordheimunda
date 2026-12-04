@@ -2319,6 +2319,12 @@ await test('[desktop] a new campaign instance copies the set-up and market, none
       source:def.story.arcs[0].state==='done'&&def.events.length===1,market:stocked?.id==='new'&&stocked.st.sword===5,went:/new/.test(went)}});
   expect(Object.values(out).every(Boolean),'duplicate: '+JSON.stringify(out));
 });
+await test('[desktop] an artifact held by two warbands of a campaign is shown as contested; one brought in counts as already held',null,async page=>{
+  const out=await page.evaluate(async()=>{const c={id:'c-art',name:'L',definition:{},members:[{rosterId:'a',rosterName:'Alpha',stats:{artifacts:['Jaguar Mace']}},{rosterId:'b',rosterName:'Beta',stats:{artifacts:['Jaguar Mace','Magic Arrows']}},{rosterId:'z',rosterName:'Gone',leftAt:'x',stats:{artifacts:['Magic Arrows']}}]};
+    const l=campaignContestedArtifacts(c);const html=campaignContestedMarkup(c);const held=campaignHeldArtifacts(c,{id:'new',name:'New',fighters:[],reserve:[]});
+    return {one:l.length===1&&l[0].name==='Jaguar Mace'&&l[0].holders.length===2,html:/Alpha/.test(html)&&/Beta/.test(html)&&/Jaguar Mace/.test(html),held:held.has(normName('Jaguar Mace'))&&held.has(normName('Magic Arrows')),none:campaignContestedMarkup({members:[]})===''}});
+  expect(Object.values(out).every(Boolean),'contested: '+JSON.stringify(out));
+});
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
     state.customFighters=[{customFighterId:'dp-s',name:'Zorvak the Unbound',type:'Hired Sword',hiredSword:true,dramatis:true,cost:80,upkeep:0,max:1,profile:[5,4,4,4,3,2,4,1,8,7,7,7],ruleNames:[],skillAccess:{},magicAccess:{},defaultEquipment:[],hsChoices:[],hsFactions:[],hsExcluded:[],dpRules:[{name:'Gloomwalker',text:'Ignores difficult ground.'}]}];
