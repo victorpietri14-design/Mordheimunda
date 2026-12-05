@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0931.0';
+const APP_BUILD='110.0932.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -10975,7 +10975,7 @@ function playConditionsMarkup(ps,camp){
   const en=siteLanguage==='en';const pc=playConditions(ps);const table=camp.definition.conditions.hazards||[];const w=pc.weather;
   const bands=ps.slots.map((sl,i)=>{const r=playSlotRoster(sl);const rolls=pc.rolls[i]||[];const name=playSlotDisplayName(sl,ps);
     return `<div class="cond-band"><b>${esc(name)}</b>${r?'':`<label class="cond-manual">${en?'Fighters':'Combattants'} <input type="number" min="0" max="30" value="${Number(pc.manual[i]||0)}" onchange="setPlayManualUnits(${i},this.value)"></label>`}<div class="cond-chips">${rolls.map(x=>`<span class="cond-chip${x.d===1?' hit':''}">${esc(x.who)} <b>${x.d}</b></span>`).join('')||`<small class="muted">${r?(en?`${playHazardUnits(r).length} dice to roll`:`${playHazardUnits(r).length} dés à lancer`):''}</small>`}</div></div>`}).join('');
-  const hz=pc.hazards.map(h=>{const def=table.find(x=>x.name===h.name)||{};return `<section class="hz-card"><div class="hz-top"><span>${esc(h.who)} · ${esc(h.band)}</span><span class="hz-neutral">${en?'NEUTRAL':'NEUTRE'}</span></div><div class="hz-title"><h3>${esc(h.name)}</h3><span>3D6 = <b>${h.total}</b>${def.count?` · ${esc(def.count)} = ${h.count} ${en?'models':'figurines'}`:''}</span></div><div class="hz-text">${ruleTextMarkup(def.text||'',{noTitle:true})}</div>${hazardCreatureOf(def)?hazardCreatureMarkup(hazardCreatureOf(def)):def.profile?hazardProfileTable(def.profile):''}${(def.rules||[]).length?`<div class="hz-rules">${def.rules.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}${def.gear?`<small>${en?'Equipment':'Équipement'}: ${esc(def.gear)}</small>`:''}</section>`}).join('');
+  const hz=pc.hazards.map(h=>{const def=table.find(x=>x.name===h.name)||{};return `<section class="hz-card"><div class="hz-top"><span>${esc(h.who)} · ${esc(h.band)}</span><span class="hz-neutral">${en?'NEUTRAL':'NEUTRE'}</span></div><div class="hz-title"><h3>${esc(h.name)}</h3><span>3D6 = <b>${h.total}</b>${def.count?` · ${esc(def.count)} = ${h.count} ${en?'models':'figurines'}`:''}</span></div><div class="hz-text">${ruleTextMarkup(def.text||'',{noTitle:true})}</div>${hazardPlaceBehaveMarkup(def)}${hazardCreatureOf(def)?hazardCreatureMarkup(hazardCreatureOf(def)):def.profile?hazardProfileTable(def.profile):''}${(def.rules||[]).length?`<div class="hz-rules">${def.rules.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}${def.gear?`<small>${en?'Equipment':'Équipement'}: ${esc(def.gear)}</small>`:''}</section>`}).join('');
   return `<div class="cond-grid"><div class="cond-col"><section class="cond-panel"><span class="micro-label">${en?'START OF THE GAME':'DÉBUT DE LA PARTIE'} · ${esc(camp.name)}</span>
     <div class="cond-weather"><div><small>${en?'Weather':'Météo'}${w?` · 2D6 = ${w.total}`:''}</small><b>${w?esc(w.name):(en?'Not rolled yet':'Pas encore lancée')}</b>${w?`<div class="cond-wtext">${ruleTextMarkup(w.text||'',{noTitle:true})}</div>${w.sub?`<span class="cond-sub">D6 = ${w.sub}: ${esc(w.subText)}</span>`:''}`:''}</div><button type="button" class="button ${w?'secondary':'primary'}" onclick="rollPlayWeather()">${w?(en?'Reroll':'Relancer'):(en?'Roll 2D6':'Lancer 2D6')}</button></div>
     <button type="button" class="button primary cond-roll" onclick="rollPlayHazards()">${pc.rolledAt?(en?'↻ Reroll hazards':'↻ Relancer les dangers'):(en?'Roll hazards':'Lancer les dangers')}</button>
@@ -12130,7 +12130,7 @@ function ensureConditionsData(def){if(!def.conditions)def.conditions={weather:lu
 async function saveHazard(cid,oldRoll){
   const en=siteLanguage==='en';const roll=Math.round(Number($('#hzRoll').value));const name=($('#hzName').value||'').trim();if(!(roll>=3&&roll<=18)||!name){toast(en?'A 3D6 result (3–18) and a name are needed':'Il faut un résultat 3D6 (3–18) et un nom');return}
   const prof=String($('#hzProfile').value||'').trim().split(/[\s,;|]+/).filter(Boolean).map(Number);if(prof.length&&prof.length!==9){toast(en?'The profile needs 9 numbers':'Le profil doit avoir 9 nombres');return}
-  const h={roll,name,text:$('#hzText').value||''};const cnt=($('#hzCount').value||'').trim();if(cnt)h.count=cnt;if(prof.length)h.profile=prof;{const cid2=$('#hzCreature')?.value||'';const cw=cid2&&neutralCreatureList().find(w=>neutralCreatureKey(w)===cid2);if(cw){h.creatureId=cid2;h.creatureName=cw.name}}
+  const h={roll,name,text:$('#hzText').value||''};const cnt=($('#hzCount').value||'').trim();if(cnt)h.count=cnt;{const pl=($('#hzPlace')?.value||'').trim(),bh=($('#hzBehave')?.value||'').trim();if(pl)h.placement=pl;if(bh)h.behaviour=bh}if(prof.length)h.profile=prof;{const cid2=$('#hzCreature')?.value||'';const cw=cid2&&neutralCreatureList().find(w=>neutralCreatureKey(w)===cid2);if(cw){h.creatureId=cid2;h.creatureName=cw.name}}
   if(await saveCampaignDefinition(cid,def=>{const cd=ensureConditionsData(def);cd.hazards=cd.hazards.filter(x=>String(x.roll)!==String(oldRoll)&&x.roll!==roll);cd.hazards.push(h)})){closeModal();toast(en?'Saved — the app now uses this hazard':'Enregistré — l’appli utilise maintenant ce danger')}
 }
 async function deleteHazard(cid,roll){const en=siteLanguage==='en';if(!await siteConfirm(en?'Delete this hazard?':'Supprimer ce danger ?'))return;if(await saveCampaignDefinition(cid,def=>{const cd=ensureConditionsData(def);cd.hazards=cd.hazards.filter(x=>String(x.roll)!==String(roll))}))closeModal()}
@@ -16842,6 +16842,7 @@ function saveCustomFighter(){
   if(idx>=0)autoPushPublishedEdit('fighters',item.customFighterId);
   customFighterPresetWarbandId=null;
   if(returnToWarbandEditor('fighters')){toast(idx>=0?(en?'Profile updated':'Profil modifié'):(en?'Profile created — added to this warband':'Profil créé — ajouté à cette warband'));return;}
+  if(idx<0&&hazardCreatureLinkPending&&item.neutral){render('custom');hazardLinkCreatedCreature(item);return}
   render('custom');toast(idx>=0?(en?'Custom profile updated':'Profil custom modifié'):(en?'Custom profile created':'Profil custom créé'));
 }
 function toggleCustomFighterArchive(id){const en=siteLanguage==='en';const w=customFighterById(id);if(!w)return;w.archived=!w.archived;save(true);render('custom');toast(w.archived?(en?'Profile archived':'Profil archivé'):(en?'Profile unarchived':'Profil désarchivé'))}
@@ -20187,6 +20188,19 @@ function dpOwnFieldsToggle(){const dp=!!document.getElementById('cfDramatis')?.c
 function neutralCreatureList(){try{return hiredSwordRawList().filter(isNeutralCreature).sort((a,b)=>String(a.name).localeCompare(String(b.name)))}catch(e){return []}}
 function neutralCreatureKey(w){return String(w?.customFighterId||w?.id||'')}
 function hazardCreatureOf(def){if(!def||(!def.creatureId&&!def.creatureName))return null;const list=neutralCreatureList();return list.find(w=>def.creatureId&&neutralCreatureKey(w)===def.creatureId)||list.find(w=>def.creatureName&&normName(w.name)===normName(def.creatureName))||null}
+// V-HAZARDPLAY: where a hazard is set up and how it behaves, shown with the
+// hazard in Play › Conditions and in the campaign rules.
+function hazardPlaceBehaveMarkup(def){const en=siteLanguage==='en';const l=[[def?.placement,en?'Placement':'Placement'],[def?.behaviour,en?'Behaviour':'Comportement']].filter(x=>String(x[0]||'').trim());return l.length?`<div class="hz-how">${l.map(([t,k])=>`<div><span class="micro-label">${k}</span><div>${ruleTextMarkup(String(t),{noTitle:true})}</div></div>`).join('')}</div>`:''}
+// The admin can create the hazard's creature from the hazard editor: it opens
+// Custom › Hired Swords with "Neutral creature" ticked; on save the new
+// creature is linked to the hazard and the publish dialog opens.
+let hazardCreatureLinkPending=null;
+function hazardNewCreature(cid,roll){const en=siteLanguage==='en';const name=($('#hzName')?.value||'').trim();hazardCreatureLinkPending={cid,roll:String(roll||'')};closeModal();navigateApp(APP_ROUTES.custom);setCustomTab('hiredswords');newCustomFighter();setTimeout(()=>{const n=$('#cfName');if(n&&name&&!n.value)n.value=name;const cb=$('#cfNeutral');if(cb&&!cb.checked){cb.checked=true;try{dpOwnFieldsToggle()}catch(e){}}},60);toast(en?'Fill in the creature (weapons, rules…) and save: it will be linked to the hazard':'Remplis la créature (armes, règles…) et enregistre : elle sera liée au danger')}
+function hazardEditCreature(id){const w=customFighterById(id);if(!w){toast(siteLanguage==='en'?'This creature is not in your Custom list':'Cette créature n’est pas dans ta liste Custom');return}closeModal();navigateApp(APP_ROUTES.custom);setCustomTab('hiredswords');editCustomFighter(id)}
+async function hazardLinkCreatedCreature(item){const p=hazardCreatureLinkPending;hazardCreatureLinkPending=null;if(!p||!item?.neutral)return false;const en=siteLanguage==='en';
+  let found=false;const ok=await saveCampaignDefinition(p.cid,def=>{const cd=ensureConditionsData(def);const h=cd.hazards.find(x=>String(x.roll)===p.roll);if(h){found=true;h.creatureId=item.customFighterId;h.creatureName=item.name}});
+  if(ok&&!found){toast(en?'Creature saved. The hazard was not saved yet: pick the creature in the hazard editor.':'Créature enregistrée. Le danger n’était pas encore enregistré : choisis la créature dans l’éditeur du danger.');return false}
+  if(ok){toast(en?`${item.name} is linked to the hazard. Publish it so every player sees it.`:`${item.name} est liée au danger. Publie-la pour que tous les joueurs la voient.`);try{openOfficializeItemPicker('fighters',item.customFighterId)}catch(e){}}return !!ok}
 function hazardCreatureMarkup(w){try{const en=siteLanguage==='en';const a=hiredSwordAsWarrior(w);const prof=Array.isArray(a.profile)?a.profile:[];
  const stats=P.map((label,i)=>`<div${i>=8?' class="mental-stat"':''}><span>${esc(label)}</span><b>${prof[i]??prof[8]??'—'}</b></div>`).join('')+`<div class="sv-stat"><span>Sv</span><b>${baseSaveFor(w,null)}</b></div>`;
  const weapons=dpOwnWeaponItems(w);const gear=(a.defaultEquipment||[]).map(n=>n?.name||n).filter(Boolean);const rules=(a.ruleNames||[]).filter(Boolean);

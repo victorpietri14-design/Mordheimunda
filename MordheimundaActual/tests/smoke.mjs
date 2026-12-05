@@ -2331,6 +2331,16 @@ await test('[desktop] joining a campaign: warbands already in another campaign a
     return {warn:/already in a campaign|déjà dans une campagne/.test(h),noJoin:!/confirmJoinCampaign/.test(h),sel:sel==='rB',join:/confirmJoinCampaign/.test(h2)}}finally{state.rosters=keep}});
   expect(Object.values(out).every(Boolean),'join dialog: '+JSON.stringify(out));
 });
+await test('[desktop] hazards: placement and behaviour shown, a creature created from the hazard editor is linked',null,async page=>{
+  await seed(page);
+  const out=await page.evaluate(async()=>{const html=hazardPlaceBehaveMarkup({placement:'In base contact with the fighter.',behaviour:'Charges the nearest fighter.'});
+    const empty=hazardPlaceBehaveMarkup({});const def={conditions:{hazards:[{roll:9,name:'Raptors',text:'x'}],weather:[]}};let picked=null;
+    const oSave=saveCampaignDefinition,oPick=openOfficializeItemPicker;saveCampaignDefinition=async(id,m)=>{m(def);return true};openOfficializeItemPicker=(k,id)=>{picked=k+':'+id};
+    hazardCreatureLinkPending={cid:'c1',roll:'9'};const ok=await hazardLinkCreatedCreature({customFighterId:'nr1',name:'Raptor Pack',neutral:true});
+    saveCampaignDefinition=oSave;openOfficializeItemPicker=oPick;const h=def.conditions.hazards.find(x=>x.roll===9);
+    return {place:/Placement/.test(html)&&/base contact/.test(html)&&/Charges the nearest/.test(html),empty:empty==='',ok,linked:h.creatureId==='nr1'&&h.creatureName==='Raptor Pack',picked,cleared:hazardCreatureLinkPending===null}});
+  expect(out.place&&out.empty&&out.ok&&out.linked&&out.picked==='fighters:nr1'&&out.cleared,'hazard placement/link: '+JSON.stringify(out));
+});
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
     state.customFighters=[{customFighterId:'dp-s',name:'Zorvak the Unbound',type:'Hired Sword',hiredSword:true,dramatis:true,cost:80,upkeep:0,max:1,profile:[5,4,4,4,3,2,4,1,8,7,7,7],ruleNames:[],skillAccess:{},magicAccess:{},defaultEquipment:[],hsChoices:[],hsFactions:[],hsExcluded:[],dpRules:[{name:'Gloomwalker',text:'Ignores difficult ground.'}]}];
