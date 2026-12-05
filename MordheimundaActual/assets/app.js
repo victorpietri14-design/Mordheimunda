@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0932.0';
+const APP_BUILD='110.0933.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -20196,7 +20196,7 @@ function hazardPlaceBehaveMarkup(def){const en=siteLanguage==='en';const l=[[def
 // creature is linked to the hazard and the publish dialog opens.
 let hazardCreatureLinkPending=null;
 function hazardNewCreature(cid,roll){const en=siteLanguage==='en';const name=($('#hzName')?.value||'').trim();hazardCreatureLinkPending={cid,roll:String(roll||'')};closeModal();navigateApp(APP_ROUTES.custom);setCustomTab('hiredswords');newCustomFighter();setTimeout(()=>{const n=$('#cfName');if(n&&name&&!n.value)n.value=name;const cb=$('#cfNeutral');if(cb&&!cb.checked){cb.checked=true;try{dpOwnFieldsToggle()}catch(e){}}},60);toast(en?'Fill in the creature (weapons, rules…) and save: it will be linked to the hazard':'Remplis la créature (armes, règles…) et enregistre : elle sera liée au danger')}
-function hazardEditCreature(id){const w=customFighterById(id);if(!w){toast(siteLanguage==='en'?'This creature is not in your Custom list':'Cette créature n’est pas dans ta liste Custom');return}closeModal();navigateApp(APP_ROUTES.custom);setCustomTab('hiredswords');editCustomFighter(id)}
+function hazardEditCreature(id){const en=siteLanguage==='en';const local=!!customFighterById(id);const pub=!local&&officialMissingLocal().some(x=>x.tab==='fighters'&&x.key===id);if(!local&&!pub){toast(en?'This creature could not be found':'Créature introuvable');return}closeModal();navigateApp(APP_ROUTES.custom);setCustomTab('hiredswords');if(local)editCustomFighter(id);else restoreOfficialAndEdit('fighters',id)}
 async function hazardLinkCreatedCreature(item){const p=hazardCreatureLinkPending;hazardCreatureLinkPending=null;if(!p||!item?.neutral)return false;const en=siteLanguage==='en';
   let found=false;const ok=await saveCampaignDefinition(p.cid,def=>{const cd=ensureConditionsData(def);const h=cd.hazards.find(x=>String(x.roll)===p.roll);if(h){found=true;h.creatureId=item.customFighterId;h.creatureName=item.name}});
   if(ok&&!found){toast(en?'Creature saved. The hazard was not saved yet: pick the creature in the hazard editor.':'Créature enregistrée. Le danger n’était pas encore enregistré : choisis la créature dans l’éditeur du danger.');return false}
