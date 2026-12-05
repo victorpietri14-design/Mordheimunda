@@ -2338,8 +2338,8 @@ await test('[desktop] hazards: placement and behaviour shown, a creature created
     const oSave=saveCampaignDefinition,oPick=openOfficializeItemPicker;saveCampaignDefinition=async(id,m)=>{m(def);return true};openOfficializeItemPicker=(k,id)=>{picked=k+':'+id};
     hazardCreatureLinkPending={cid:'c1',roll:'9'};const ok=await hazardLinkCreatedCreature({customFighterId:'nr1',name:'Raptor Pack',neutral:true});
     saveCampaignDefinition=oSave;openOfficializeItemPicker=oPick;const h=def.conditions.hazards.find(x=>x.roll===9);
-    return {place:/Placement/.test(html)&&/base contact/.test(html)&&/Charges the nearest/.test(html),empty:empty==='',ok,linked:h.creatureId==='nr1'&&h.creatureName==='Raptor Pack',picked,cleared:hazardCreatureLinkPending===null}});
-  expect(out.place&&out.empty&&out.ok&&out.linked&&out.picked==='fighters:nr1'&&out.cleared,'hazard placement/link: '+JSON.stringify(out));
+    return {place:/Placement/.test(html)&&/base contact/.test(html)&&/Charges the nearest/.test(html),empty:empty==='',ok,linked:h.creatureId==='nr1'&&h.creatureName==='Raptor Pack',picked,cleared:hazardCreatureLinkPending===null,pubEdit:(()=>{const f={id:'official-zz',__official:true,name:'Pub',warriors:[{customFighterId:'pz1',name:'Swamp Thing',hiredSword:true,neutral:true,profile:[4,3,0,4,4,2,2,2,7]}]};D.factions.push(f);hazardEditCreature('pz1');const okEd=customFighterEditId==='pz1'&&!!customFighterById('pz1');D.factions.pop();return okEd})()}});
+  expect(out.place&&out.empty&&out.ok&&out.linked&&out.picked==='fighters:nr1'&&out.cleared&&out.pubEdit,'hazard placement/link: '+JSON.stringify(out));
 });
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
