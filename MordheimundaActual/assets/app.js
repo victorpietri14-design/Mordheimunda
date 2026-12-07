@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0935.0';
+const APP_BUILD='110.0936.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -12608,9 +12608,9 @@ function hiredSwordSheetNotice(x){const en=siteLanguage==='en';return `<div clas
 // One row of a Hired Sword / Dramatis Personae item: linked name, weapon
 // profile with linked traits, and (own weapons) its linked rule text.
 // An own weapon's traits (Rending…) written out, so players read what they do.
-function npcTraitRulesMarkup(pr){const t=Array.isArray(pr?.traits)?pr.traits:String(pr?.traits||'').split(/[,;]/);const parts=[];
- t.map(x=>String(x).trim()).filter(x=>x&&x!=='-'&&x!=='—').forEach(n=>{const k=n.replace(/\(.*\)/,'').trim();const r=k&&referenceFind('traits',k);if(!r)return;const ov=ruleMechanicsText(referenceOverrideSectionId('traits',r.id),0);const txt=String(ov!=null?ov:r.text||'').trim();if(txt)parts.push(`<div class="npc-w-rule"><b>${esc(r.name)}</b> — ${linkGlossaryInHtml(customTextMarkup(txt),r.name)}</div>`)});
- return parts.length?`<div class="npc-w-rules">${parts.join('')}</div>`:''}
+function npcTraitRulesMarkup(pr,lead=''){const t=Array.isArray(pr?.traits)?pr.traits:String(pr?.traits||'').split(/[,;]/);const parts=[];
+ t.map(x=>String(x).trim()).filter(x=>x&&x!=='-'&&x!=='—').forEach(n=>{const k=n.replace(/\(.*\)/,'').trim();const r=k&&referenceFind('traits',k);if(!r)return;const ov=ruleMechanicsText(referenceOverrideSectionId('traits',r.id),0);const txt=String(ov!=null?ov:r.text||'').trim().replace(new RegExp('^'+String(r.name).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[:.—-]?\\s*','i'),'').replace(/-\n(?=\S)/g,'-').replace(/([^\n])\n(?!\n)/g,'$1 ').trim();if(txt)parts.push(`<div class="npc-w-rule"><b>${esc(r.name)}</b> — ${linkGlossaryInHtml(customTextMarkup(txt),r.name)}</div>`)});
+ if(lead)parts.unshift(lead);return parts.length?`<div class="npc-w-rules">${parts.join('')}</div>`:''}
 function hsGearRowMarkup(e){const en=siteLanguage==='en';const pr=e.profile&&(e.profile.range||e.profile.strength)?e.profile:null;const prof=pr?`<div class="equipped-inline-profile"><span>${en?'Range':'Portée'} <b>${esc(pr.range||'—')}</b></span><span>Str <b>${esc(pr.strength||'—')}</b></span><span>Ap <b>${esc(pr.ap||'—')}</b></span><span>D <b>${esc(pr.damage||'—')}</b></span>${pr.traits?`<span>${refTraitList(pr.traits)}</span>`:''}</div>`:'';return `<div class="hs-gear-row-item"><span><b>${e.dpOwn?'★ '+esc(e.name):refLink('equipment',e.name,e.name)}</b>${e.hsChoice?` <small class="muted">· ${en?'hire choice':'choix à l’embauche'}</small>`:''}${e.dpOwn?` <small class="muted">· ${en?'own weapon':'arme propre'}</small>`:''}</span>${prof}${e.dpOwn&&e.rulesText?`<small class="dp-own-text">${linkGlossaryInHtml(customTextMarkup(String(e.rulesText)),e.name)}</small>`:''}${e.dpOwn?npcTraitRulesMarkup(pr):''}</div>`}
 // V-HSRULESGEAR: Rules page block — what the character starts with: fixed
 // items, own weapons (Dramatis Personae) and every hire choice with its options.
@@ -20250,13 +20250,16 @@ async function hazardLinkCreatedCreature(item){const p=hazardCreatureLinkPending
   let found=false;const ok=await saveCampaignDefinition(p.cid,def=>{const cd=ensureConditionsData(def);const h=cd.hazards.find(x=>String(x.roll)===p.roll);if(h){found=true;h.creatureId=item.customFighterId;h.creatureName=item.name}});
   if(ok&&!found){toast(en?'Creature saved. The hazard was not saved yet: pick the creature in the hazard editor.':'Créature enregistrée. Le danger n’était pas encore enregistré : choisis la créature dans l’éditeur du danger.');return false}
   if(ok){toast(en?`${item.name} is linked to the hazard. Publish it so every player sees it.`:`${item.name} est liée au danger. Publie-la pour que tous les joueurs la voient.`);try{openOfficializeItemPicker('fighters',item.customFighterId)}catch(e){}}return !!ok}
-// V-HZNORMAL: a hazard / scenario NPC shows the same card as Rules ›
-// Neutral creatures (profile, special rules, lore, starting equipment, own
-// weapons with their rules, own rules), so players see everything it has.
-function neutralCreatureEntryMarkup(w,cls=''){const a=hiredSwordAsWarrior(w);const x=!String(a.rules||'').trim()&&(a.ruleNames||[]).length?{...a,rules:a.ruleNames.join(', ')}:a;
- const pseudo={id:'hired-swords',displayName:'Hired Swords',warriors:[],equipment:[]};
- return `<article class="hs-entry${isDramatis(x)?' dp':''}${cls?' '+cls:''}">${fighterRuleCardMarkup(x,pseudo)}<div class="hs-entry-body">${(isDramatis(x)||isNeutralCreature(x))&&String(x.dpLore||'').trim()?`<blockquote class="dp-lore">${customTextMarkup(String(x.dpLore))}</blockquote>`:''}${hsStartingGearMarkup(x)}${dramatisRulesMarkup(x)}</div></article>`}
-function hazardCreatureMarkup(w){try{return neutralCreatureEntryMarkup(w,'hz-npc-entry')}catch(e){return ''}}
+// V-HZPLAY2: what players need at the table for a hazard / scenario NPC:
+// its statline (with save), its special and own rules, and its weapons drawn
+// like on a fighter card (with each weapon's rules and traits written out).
+// Placement and behaviour come from the hazard itself (hazardPlaceBehaveMarkup).
+function hazardCreatureMarkup(w){try{const en=siteLanguage==='en';const a=hiredSwordAsWarrior(w);const prof=Array.isArray(a.profile)?a.profile:[];
+ const stats=P.map((label,i)=>`<div${i>=8?' class="mental-stat"':''}><span>${esc(label)}</span><b>${prof[i]??prof[8]??'—'}</b></div>`).join('')+`<div class="sv-stat"><span>Sv</span><b>${baseSaveFor(w,null)}</b></div>`;
+ const rules=[...new Set([...(a.ruleNames||[]),...String(a.rules||'').replace(/\.\s*$/,'').split(/,\s*/)].map(r=>String(r||'').trim()).filter(r=>r&&!/^race\s*\(/i.test(r)))];
+ const weapons=[...(a.defaultEquipment||[]).map(n=>hiredSwordGearItem(n?.name||n,{intrinsic:true})).filter(e=>e?.profile&&(e.profile.range||e.profile.strength)),...dpOwnWeaponItems(w)];
+ const wRules=e=>{const t=String(e.dpOwn?e.rulesText||'':'').trim();return npcTraitRulesMarkup(e.profile,t?`<div class="npc-w-rule">${linkGlossaryInHtml(customTextMarkup(t),e.name)}</div>`:'')};
+ return `<div class="hz-creature"><div class="hz-cr-head"><b>${esc(w.name)}</b><span class="role-badge role-npc">NPC</span></div><div class="statbar">${stats}</div>${rules.length?`<div class="hz-rules">${rules.map(r=>`<span>${refLink('special',r,r)}</span>`).join('')}</div>`:''}${dramatisRulesMarkup(a)}${weapons.length?`<div class="hz-cr-weapons"><span class="micro-label">${en?'WEAPONS':'ARMES'}</span>${weapons.map(e=>`<div class="hz-cr-weapon">${weaponProfileMarkup(e,a)}${wRules(e)}</div>`).join('')}</div>`:''}</div>`}catch(e){return ''}}
 // V-SCNNPC: a scenario's NPC profiles. "all": every listed creature takes
 // part. "choose": the players pick ONE in Play Mode (kept in the game).
 function scenarioNpcEntries(s){const l=Array.isArray(s?.npcs?.list)?s.npcs.list:[];return l.map(x=>({x,w:hazardCreatureOf({creatureId:x.id,creatureName:x.name})})).filter(e=>e.w)}
