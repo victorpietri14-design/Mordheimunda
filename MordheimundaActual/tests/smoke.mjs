@@ -2341,6 +2341,27 @@ await test('[desktop] hazards: placement and behaviour shown, a creature created
     return {place:/Placement/.test(html)&&/base contact/.test(html)&&/Charges the nearest/.test(html),empty:empty==='',ok,linked:h.creatureId==='nr1'&&h.creatureName==='Raptor Pack',picked,cleared:hazardCreatureLinkPending===null,pubEdit:(()=>{const f={id:'official-zz',__official:true,name:'Pub',warriors:[{customFighterId:'pz1',name:'Swamp Thing',hiredSword:true,neutral:true,profile:[4,3,0,4,4,2,2,2,7]}]};D.factions.push(f);hazardEditCreature('pz1');const okEd=customFighterEditId==='pz1'&&!!customFighterById('pz1');D.factions.pop();return okEd})()}});
   expect(out.place&&out.empty&&out.ok&&out.linked&&out.picked==='fighters:nr1'&&out.cleared&&out.pubEdit,'hazard placement/link: '+JSON.stringify(out));
 });
+await test('[desktop] campaign chronicles: grouped by act, camp colour, filters, admin paste and save',null,async page=>{
+  await seed(page);
+  const out=await page.evaluate(async()=>{const c={id:'c-chr',name:'C',members:[{rosterId:'rA',rosterName:'Jade Blood',stats:{camp:'k1'}},{rosterId:'rB',rosterName:'Black Fangs',stats:{camp:'k2'}}],
+      definition:{camps:{on:true,list:[{id:'k1',name:'Forest',color:'#5fae74'},{id:'k2',name:'Clan',color:'#c9a646'}]},story:{arcs:[{id:'a1',name:'Landfall',state:'done',episodes:[{id:'e1'}]},{id:'a2',name:'The Sunken Temple',state:'active',episodes:[{id:'e2'},{id:'e3'}]}]},
+      chronicles:[{id:'x1',arcId:'a1',title:'First Blood',text:'Old tale.',by:'rB',date:'2026-10-01'},{id:'x2',arcId:'a2',epId:'e3',scenario:'Hidden Treasure',bands:['rA','rB'],title:'The Fall of the Jade Bridge',text:'The rain had not stopped.',by:'rA',date:'2026-11-12'}]}};
+    campaignDetailCache.set('c-chr',c);campaignBattlesCache.set('c-chr',[{id:'b1',status:'confirmed',scenario:'Ambush',playedOn:'2026-11-20',sides:[{rosterId:'rA'},{rosterId:'rB'}]}]);
+    chronicleFilter='all';const html=hubChroniclesMarkup(c);const d=document.createElement('div');d.innerHTML=html;
+    const groups=[...d.querySelectorAll('.chr-act-group')].map(g=>({t:g.querySelector('summary').textContent,open:g.open}));
+    const card=d.querySelector('.chr-card');const col=card?.getAttribute('style')||'';const ep=card?.querySelector('.chr-meta')?.textContent||'';const vs=!!card?.querySelector('.chr-vs');
+    chronicleFilter='a1';const only=(new DOMParser().parseFromString(hubChroniclesMarkup(c),'text/html')).querySelectorAll('.chr-card').length;chronicleFilter='all';
+    // admin form + save (API stubbed)
+    const host=document.createElement('div');host.innerHTML=chronicleFormMarkup(c);document.body.appendChild(host);
+    $('#chrStep').value='a2|e2';$('#chrBattle').value='b1';$('#chrTitle').value='Blood on the Idol';$('#chrText').value='Nobody saw them leave.';$('#chrBy').value='rB';
+    const o=saveCampaignDefinition;let saved=null;saveCampaignDefinition=async(id,m)=>{const def=JSON.parse(JSON.stringify(c.definition));m(def);saved=def;return true};
+    await saveChronicle('c-chr');saveCampaignDefinition=o;host.remove();const n=saved?.chronicles?.find(x=>x.title==='Blood on the Idol');
+    return {groups,col,ep,vs,only,n}});
+  const g=out.groups;
+  expect(g.length===2&&/ACT/i.test(g[0].t)&&/Sunken/.test(g[0].t)&&g[0].open&&!g[1].open,'chronicle groups: '+JSON.stringify(g));
+  expect(/#5fae74/.test(out.col)&&/Hidden Treasure/.test(out.ep)&&/Episode 2/.test(out.ep)&&out.vs&&out.only===1,'chronicle card: '+JSON.stringify(out));
+  expect(out.n&&out.n.arcId==='a2'&&out.n.epId==='e2'&&out.n.scenario==='Ambush'&&out.n.date==='2026-11-20'&&out.n.bands.join()==='rA,rB'&&out.n.by==='rB','chronicle save: '+JSON.stringify(out.n));
+});
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
     state.customFighters=[{customFighterId:'dp-s',name:'Zorvak the Unbound',type:'Hired Sword',hiredSword:true,dramatis:true,cost:80,upkeep:0,max:1,profile:[5,4,4,4,3,2,4,1,8,7,7,7],ruleNames:[],skillAccess:{},magicAccess:{},defaultEquipment:[],hsChoices:[],hsFactions:[],hsExcluded:[],dpRules:[{name:'Gloomwalker',text:'Ignores difficult ground.'}]}];

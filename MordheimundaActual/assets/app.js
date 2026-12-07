@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0933.0';
+const APP_BUILD='110.0934.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -63,7 +63,7 @@ function parseAppRoute(path=location.pathname){
   if(p==='/print')return {view:'printList'};
   {const lm=p.match(/^\/rules\/learn(?:\/([a-z]+))?$/);if(lm)return {view:'learn',lesson:lm[1]||''}}
   if(p==='/campaigns')return {view:'myCampaigns'};
-  const chm=p.match(/^\/campaigns\/([^/]+)(?:\/(overview|locations|market|battles|rules))?$/);
+  const chm=p.match(/^\/campaigns\/([^/]+)(?:\/(overview|locations|market|battles|chronicles|rules))?$/);
   if(chm)return {view:'campaignHub',campaignId:decodeURIComponent(chm[1]),hubTab:chm[2]||'overview'};
   const cpm=p.match(/^\/rules\/campaign\/([^/]+)(?:\/([^/]+))?$/);
   if(cpm)return {view:'campaignDetail',campaignId:decodeURIComponent(cpm[1]),campaignPage:cpm[2]?decodeURIComponent(cpm[2]):'overview'};
@@ -10032,19 +10032,64 @@ function campaignHeldCount(cid,name){const c=campaignDetailCache.get(cid);const 
 function campaignRisePct(rarity){return !rarity?2.5:rarity<=8?5:rarity<=10?10:20}
 function rosterItemCounts(r){const out={};const add=e=>{if(!e?.name)return;const k=normName(e.name);out[k]=(out[k]||0)+Math.max(1,Number(e.quantity||1))};(r?.reserve||[]).forEach(add);(r?.fighters||[]).forEach(x=>{const seen=new Set();[...(x.equipmentSelected||[]),...(x.equipmentStash||[])].forEach(e=>{const id=e?.stashId||e;if(seen.has(id))return;seen.add(id);add(e)})});return out}
 function hubHeader(c,tab){
-  const en=siteLanguage==='en';const col=campaignColor(c);const tabs=[['overview',en?'Overview':'Aperçu'],['locations',en?'Locations':'Lieux'],['market',en?'Market':'Marché'],['battles',en?'Battles':'Batailles'],['rules',en?'Rules':'Règles']];
+  const en=siteLanguage==='en';const col=campaignColor(c);const tabs=[['overview',en?'Overview':'Aperçu'],['locations',en?'Locations':'Lieux'],['market',en?'Market':'Marché'],['battles',en?'Battles':'Batailles'],['chronicles',en?'Chronicles':'Chroniques'],['rules',en?'Rules':'Règles']];
   return `<div class="hub-banner" style="--cc:${col}">${campaignCoverMarkup(c,'hub-banner-img')}<div class="hub-banner-over"><div><span class="hub-kicker">${en?'MY CAMPAIGN':'MA CAMPAGNE'}</span><h1>${esc(c.name)}</h1></div><a class="button secondary" href="/rules/campaign/${encodeURIComponent(c.id)}" data-app-route="1" onclick="event.preventDefault();navigateApp('/rules/campaign/${encodeURIComponent(c.id)}')">📖 ${en?'Campaign book':'Livre de campagne'}</a></div></div>
    <nav class="gang-tabs hub-tabs" style="--cc:${col}">${tabs.map(([id,l])=>`<button type="button" class="gang-tab${tab===id?' active':''}" onclick="setHubTab('${jsq(id)}')"><span class="gt-lbl">${esc(l)}</span></button>`).join('')}</nav>`;
 }
 function hubRosterPicker(c){const en=siteLanguage==='en';const mine=hubMyRosters(c);if(mine.length<2)return '';const cur=hubRoster(c);return `<label class="hub-roster-pick"><span>${en?'Playing as':'Je joue'}</span><select onchange="setHubRoster(this.value)">${mine.map(r=>`<option value="${esc(r.id)}" ${r.id===cur?.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`}
+// V-CHRONICLES: Campaign › Chronicles — the lore of the campaign, told game
+// by game. The GM pastes a player's account of a battle, files it under an
+// act / episode (optionally a recorded battle) and every member reads it.
+let chronicleFilter='all',chronicleEditId=null;
+function campaignChronicles(c){return Array.isArray(c?.definition?.chronicles)?c.definition.chronicles:[]}
+function chronicleMemberColor(c,rid){const m=(c.members||[]).find(x=>x.rosterId===rid);const k=m&&campById(c,memberCampId(c,m));return k?.color||'#8a8a8a'}
+function chronicleBandChip(c,rid,name){const m=(c.members||[]).find(x=>x.rosterId===rid);const col=chronicleMemberColor(c,rid);return `<span class="chr-band" style="--camp:${esc(col)}">${esc(m?.rosterName||name||'?')}</span>`}
+function chronicleEpLabel(c,x){const en=siteLanguage==='en';const ep=x.epId?storyEpisodes(c).find(e=>e.id===x.epId):null;return ep?`${en?'Episode':'Épisode'} ${ep.n}${ep.name?' · '+ep.name:''}`:''}
+function chronicleCardMarkup(c,x,admin){const en=siteLanguage==='en';const col=chronicleMemberColor(c,x.by);const others=(x.bands||[]).filter(r=>r!==x.by);
+  const meta=[chronicleEpLabel(c,x),x.scenario?'⚔ '+x.scenario:''].filter(Boolean).map(esc).join(' · ');
+  return `<article class="chr-card" style="--camp:${esc(col)}"><span class="chr-dot"></span><div class="chr-meta"><span>${meta}</span><span class="chr-date">${esc(String(x.date||'').slice(0,10))}</span></div>
+   <h3>${esc(x.title||(en?'Untitled':'Sans titre'))}</h3><div class="chr-text">${ruleTextMarkup(String(x.text||''),{noTitle:true})}</div>
+   <div class="chr-foot">${x.by?chronicleBandChip(c,x.by,x.byName):''}${others.length?`<span class="chr-vs">vs</span>${others.map(r=>chronicleBandChip(c,r)).join('')}`:''}<button type="button" class="chr-more" onclick="this.closest('.chr-card').classList.toggle('open')"><span class="chr-more-on">${en?'Read more ›':'Lire la suite ›'}</span><span class="chr-more-off">${en?'‹ Fold':'‹ Replier'}</span></button>${admin?`<button type="button" class="chr-act" aria-label="${en?'Edit':'Modifier'}" onclick="editChronicle('${jsq(x.id)}')">✎</button><button type="button" class="chr-act" aria-label="${en?'Delete':'Supprimer'}" onclick="deleteChronicle('${jsq(c.id)}','${jsq(x.id)}')">🗑</button>`:''}</div></article>`}
+function chronicleFormMarkup(c){const en=siteLanguage==='en';const x=chronicleEditId?campaignChronicles(c).find(y=>y.id===chronicleEditId)||{}:{};const acts=storyActs(c);const eps=storyEpisodes(c);const cur=storyActCurrent(c);
+  const sel=x.epId?`${x.arcId||''}|${x.epId}`:x.arcId?`${x.arcId}|`:(cur?`${cur.id}|`:'');
+  const opts=acts.map(a=>`<option value="${esc(a.id)}|" ${sel===a.id+'|'?'selected':''}>${en?'Act':'Acte'} ${a.n}${a.name?' · '+esc(a.name):''}</option>${eps.filter(e=>e.arcId===a.id).map(e=>`<option value="${esc(a.id)}|${esc(e.id)}" ${sel===a.id+'|'+e.id?'selected':''}>&nbsp;&nbsp;${en?'Act':'Acte'} ${a.n} · ${en?'Episode':'Épisode'} ${e.n}${e.name?' · '+esc(e.name):''}</option>`).join('')}`).join('');
+  const battles=(campaignBattlesCache.get(c.id)||[]).filter(b=>b.status==='confirmed');const members=(c.members||[]).filter(m=>!m.leftAt);
+  return `<details class="chr-form" ${chronicleEditId?'open':''}><summary><b>${chronicleEditId?(en?'✎ Edit the chronicle':'✎ Modifier le récit'):(en?'＋ Add a chronicle':'＋ Ajouter un récit')}</b><span class="chr-admin">ADMIN</span></summary>
+   <div class="form-grid"><label class="custom-field"><span>${en?'Act / episode':'Acte / épisode'}</span><select id="chrStep"><option value="|">${en?'— outside the acts —':'— hors actes —'}</option>${opts}</select></label>
+   <label class="custom-field"><span>${en?'Linked battle (optional)':'Bataille liée (optionnel)'}</span><select id="chrBattle"><option value="">—</option>${battles.map(b=>`<option value="${esc(b.id)}" ${x.battleId===b.id?'selected':''}>${esc(String(b.playedOn||b.createdAt||'').slice(0,10))} · ${esc(b.scenario||(en?'Battle':'Bataille'))} · ${(b.sides||[]).map(s=>esc((members.find(m=>m.rosterId===s.rosterId)||{}).rosterName||'?')).join(' vs ')}</option>`).join('')}</select></label></div>
+   <label class="custom-field"><span>${en?'Title':'Titre'}</span><input id="chrTitle" value="${esc(x.title||'')}" placeholder="The Fall of the Jade Bridge"></label>
+   <label class="custom-field"><span>${en?'The player’s account (paste it here)':'Le récit du joueur (colle-le ici)'}</span><textarea id="chrText" rows="8">${esc(x.text||'')}</textarea></label>
+   <div class="form-grid"><label class="custom-field"><span>${en?'Told by':'Raconté par'}</span><select id="chrBy"><option value="">—</option>${members.map(m=>`<option value="${esc(m.rosterId)}" ${x.by===m.rosterId?'selected':''}>${esc(m.rosterName||'?')}</option>`).join('')}</select></label>
+   <label class="custom-field"><span>${en?'Date':'Date'}</span><input id="chrDate" type="date" value="${esc(String(x.date||'').slice(0,10))}"></label></div>
+   <div class="custom-actions"><button type="button" class="button primary" onclick="saveChronicle('${jsq(c.id)}')">${chronicleEditId?(en?'Save':'Enregistrer'):(en?'Publish':'Publier')}</button>${chronicleEditId?`<button type="button" class="button secondary" onclick="chronicleEditId=null;render('campaignHub')">${en?'Cancel':'Annuler'}</button>`:''}</div></details>`}
+function hubChroniclesMarkup(c){const en=siteLanguage==='en';const admin=isAdminEditUI();const all=campaignChronicles(c);const acts=storyActs(c);const mine=new Set(hubMyRosters(c).map(r=>r.id));
+  const keep=x=>chronicleFilter==='all'?true:chronicleFilter==='mine'?(mine.has(x.by)||(x.bands||[]).some(r=>mine.has(r))):(x.arcId||'')===chronicleFilter;
+  const list=all.filter(keep).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||Number(b.at||0)-Number(a.at||0));
+  const groups=[...acts.map(a=>({id:a.id,label:`${en?'ACT':'ACTE'} ${a.n}${a.name?' · '+a.name:''}`,items:list.filter(x=>x.arcId===a.id)})),{id:'',label:en?'OUTSIDE THE ACTS':'HORS ACTES',items:list.filter(x=>!x.arcId||!acts.some(a=>a.id===x.arcId))}].filter(g=>g.items.length).reverse();
+  const cur=storyActCurrent(c);const openId=groups.some(g=>g.id===cur?.id)?cur.id:groups[0]?.id;
+  const chips=[['all',en?'All':'Tous'],...acts.filter(a=>all.some(x=>x.arcId===a.id)).map(a=>[a.id,`${en?'Act':'Acte'} ${a.n}`]),...(mine.size?[['mine',en?'My warband':'Ma bande']]:[])];
+  return `<section class="hub-panel chr-page"><div class="chr-head"><h2>${en?'Chronicles':'Chroniques'}</h2><small>${all.length} ${en?(all.length>1?'accounts':'account'):(all.length>1?'récits':'récit')}</small></div>
+   ${admin?chronicleFormMarkup(c):''}
+   ${all.length?`<div class="chr-chips">${chips.map(([id,l])=>`<button type="button" class="${chronicleFilter===id?'on':''}" onclick="chronicleFilter='${jsq(id)}';render('campaignHub')">${esc(l)}</button>`).join('')}</div>`:''}
+   ${groups.length?`<div class="chr-line">${groups.map(g=>`<details class="chr-act-group" ${g.id===openId||chronicleFilter!=='all'?'open':''}><summary>${esc(g.label)} <small>— ${g.items.length} ${en?(g.items.length>1?'accounts':'account'):(g.items.length>1?'récits':'récit')}</small></summary>${g.items.map(x=>chronicleCardMarkup(c,x,admin)).join('')}</details>`).join('')}</div>`:`<div class="empty compact">${all.length?(en?'Nothing for this filter.':'Rien pour ce filtre.'):(en?'No chronicle yet. The story of the campaign will be told here, game after game.':'Aucun récit pour l’instant. L’histoire de la campagne sera racontée ici, partie après partie.')}</div>`}</section>`}
+function editChronicle(id){chronicleEditId=id;render('campaignHub');setTimeout(()=>{const f=$('.chr-form');if(f){f.open=true;f.scrollIntoView({behavior:'smooth',block:'start'})}},30)}
+async function saveChronicle(cid){const en=siteLanguage==='en';const c=campaignDetailCached(cid);if(!c)return;const title=($('#chrTitle')?.value||'').trim(),text=($('#chrText')?.value||'').trim();
+  if(!text){toast(en?'Paste the account first':'Colle d’abord le récit');return}
+  const [arcId,epId]=String($('#chrStep')?.value||'|').split('|');const bid=$('#chrBattle')?.value||'';const b=bid?(campaignBattlesCache.get(cid)||[]).find(x=>x.id===bid):null;
+  const by=$('#chrBy')?.value||'';const m=(c.members||[]).find(x=>x.rosterId===by);
+  const id=chronicleEditId||('chr-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  const x={id,arcId:arcId||'',epId:epId||'',battleId:bid,scenario:b?.scenario||'',bands:b?(b.sides||[]).map(s=>s.rosterId).filter(Boolean):[],title,text,by,byName:m?.rosterName||'',date:($('#chrDate')?.value||'')||String(b?.playedOn||'').slice(0,10)||new Date().toISOString().slice(0,10),at:Date.now()};
+  const editing=!!chronicleEditId;
+  if(await saveCampaignDefinition(cid,def=>{const l=Array.isArray(def.chronicles)?def.chronicles:[];const i=l.findIndex(y=>y.id===id);if(i>=0)l[i]={...l[i],...x};else l.push(x);def.chronicles=l})){chronicleEditId=null;render('campaignHub');toast(editing?(en?'Chronicle updated':'Récit modifié'):(en?'Chronicle published':'Récit publié'))}}
+async function deleteChronicle(cid,id){const en=siteLanguage==='en';if(!await siteConfirm(en?'Delete this chronicle?':'Supprimer ce récit ?'))return;if(await saveCampaignDefinition(cid,def=>{def.chronicles=(def.chronicles||[]).filter(y=>y.id!==id)})){if(chronicleEditId===id)chronicleEditId=null;render('campaignHub');toast(en?'Chronicle deleted':'Récit supprimé')}}
 function campaignHub(){
   const en=siteLanguage==='en';const id=currentHubId;if(id)persistUiState('lastHub',id);const c=campaignDetailCached(id);
   if(c&&!campaignDetailFresh.has(id))loadCampaignDetail(id,'campaignHub');
   if(!c){loadCampaignDetail(id,'campaignHub');$('#content').innerHTML=`<div class="empty large">${en?'Loading…':'Chargement…'}</div>`;return}
   if(c.missing){$('#content').innerHTML=`<div class="empty large"><strong>${en?'Campaign not found.':'Campagne introuvable.'}</strong></div>`;return}
   if(!campaignBattlesCache.has(id))loadCampaignBattles(id,'campaignHub');
-  const tab=['overview','locations','market','battles','rules'].includes(currentHubTab)?currentHubTab:'overview';
-  const body=tab==='rules'?campaignRulesPanelMarkup(c,hubRoster(c)):tab==='locations'?hubLocationsMarkup(c):tab==='market'?hubMarketMarkup(c):tab==='battles'?hubBattlesMarkup(c):hubOverviewMarkup(c);
+  const tab=['overview','locations','market','battles','chronicles','rules'].includes(currentHubTab)?currentHubTab:'overview';
+  const body=tab==='rules'?campaignRulesPanelMarkup(c,hubRoster(c)):tab==='locations'?hubLocationsMarkup(c):tab==='market'?hubMarketMarkup(c):tab==='battles'?hubBattlesMarkup(c):tab==='chronicles'?hubChroniclesMarkup(c):hubOverviewMarkup(c);
   $('#content').innerHTML=`<div class="ref-page campaign-hub-page" style="--cc:${campaignColor(c)}">${hubHeader(c,tab)}${playInvitesMarkup(c.id)}${hubRosterPicker(c)}${body}</div>`;
   const r=hubRoster(c);if(r)pushCampaignEntryStats(r);try{storyPayouts(c)}catch(e){}
 }
