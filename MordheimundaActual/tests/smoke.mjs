@@ -2362,6 +2362,12 @@ await test('[desktop] campaign chronicles: grouped by act, camp colour, filters,
   expect(/#5fae74/.test(out.col)&&/Hidden Treasure/.test(out.ep)&&/Episode 2/.test(out.ep)&&out.vs&&out.only===1,'chronicle card: '+JSON.stringify(out));
   expect(out.n&&out.n.arcId==='a2'&&out.n.epId==='e2'&&out.n.scenario==='Ambush'&&out.n.date==='2026-11-20'&&out.n.bands.join()==='rA,rB'&&out.n.by==='rB','chronicle save: '+JSON.stringify(out.n));
 });
+await test('[desktop] hazard NPC card keeps natural weapons that have no weapon profile',null,async page=>{
+  await seed(page);
+  const out=await page.evaluate(()=>{const html=hazardCreatureMarkup({customFighterId:'rs1',name:'Reptile Swarm Q',type:'Hired Sword',hiredSword:true,neutral:true,profile:[5,2,0,2,2,1,5,1,4],ruleNames:[],defaultEquipment:['Venom Fangs Q','Light Armour','Sword'],dpWeapons:[]});
+    return {fangs:/Venom Fangs Q/.test(html),sword:/hz-cr-weapon"><div/.test(html)||/Sword/.test(html),armour:!/>Light Armour</i.test(html)}});
+  expect(out.fangs&&out.sword&&out.armour,'natural weapon: '+JSON.stringify(out));
+});
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
     state.customFighters=[{customFighterId:'dp-s',name:'Zorvak the Unbound',type:'Hired Sword',hiredSword:true,dramatis:true,cost:80,upkeep:0,max:1,profile:[5,4,4,4,3,2,4,1,8,7,7,7],ruleNames:[],skillAccess:{},magicAccess:{},defaultEquipment:[],hsChoices:[],hsFactions:[],hsExcluded:[],dpRules:[{name:'Gloomwalker',text:'Ignores difficult ground.'}]}];
