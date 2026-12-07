@@ -6798,3 +6798,4 @@ body:has(#fighterNav) #content{padding-bottom:72px}
 .chr-more{margin-left:auto;background:none;border:0;color:var(--cc,#c9a646);cursor:pointer;font-size:12px}
 .chr-more-off,.chr-card.open .chr-more-on{display:none}.chr-card.open .chr-more-off{display:inline}
 .chr-act{background:none;border:1px solid var(--line,#333);border-radius:6px;color:var(--muted);cursor:pointer;padding:2px 7px}
+.hz-npc-entry{margin-top:8px}.scn-npc-card .hz-npc-entry{margin-top:0}
