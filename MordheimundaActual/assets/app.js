@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0934.0';
+const APP_BUILD='110.0935.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -12607,7 +12607,11 @@ function hiredSwordSheetCosts(x){const en=siteLanguage==='en';const w=hiredSword
 function hiredSwordSheetNotice(x){const en=siteLanguage==='en';return `<div class="hs-notice">${x.hsLeft?`<b>${en?'LEFT — UPKEEP NOT PAID':'PARTI — ENTRETIEN NON PAYÉ'}</b> · ${en?'No longer counts for the warband (value, upkeep, battle). Keeps its stats and XP.':'Ne compte plus dans la bande (valeur, entretien, bataille). Garde ses stats et son XP.'} <button type="button" class="button primary small hs-btn" onclick="rehireHiredSword('${jsq(x.instance)}')">${en?`Rehire — ${Number(hiredSwordSourceWarrior(x)?.cost??x.cost??0)} GC`:`Réembaucher — ${Number(hiredSwordSourceWarrior(x)?.cost??x.cost??0)} GC`}</button>`:`${hiredSwordSheetCosts(x)}<span class="role-badge role-hired-sword">HIRED SWORD</span> <span class="hs-novalue">${en?'NO VALUE':'SANS VALEUR'}</span> ${en?`Adds ${hiredSwordRatingShare(x)} GC (half its hire cost) to the warband value. Paid ${Number(hiredSwordSourceWarrior(x)?.upkeep??x.upkeep??0)} GC upkeep at each Income step.`:`Ajoute ${hiredSwordRatingShare(x)} GC (la moitié de son coût d’embauche) à la valeur de bande. Entretien de ${Number(hiredSwordSourceWarrior(x)?.upkeep??x.upkeep??0)} GC à chaque étape Income.`}`}</div>`}
 // One row of a Hired Sword / Dramatis Personae item: linked name, weapon
 // profile with linked traits, and (own weapons) its linked rule text.
-function hsGearRowMarkup(e){const en=siteLanguage==='en';const pr=e.profile&&(e.profile.range||e.profile.strength)?e.profile:null;const prof=pr?`<div class="equipped-inline-profile"><span>${en?'Range':'Portée'} <b>${esc(pr.range||'—')}</b></span><span>Str <b>${esc(pr.strength||'—')}</b></span><span>Ap <b>${esc(pr.ap||'—')}</b></span><span>D <b>${esc(pr.damage||'—')}</b></span>${pr.traits?`<span>${refTraitList(pr.traits)}</span>`:''}</div>`:'';return `<div class="hs-gear-row-item"><span><b>${e.dpOwn?'★ '+esc(e.name):refLink('equipment',e.name,e.name)}</b>${e.hsChoice?` <small class="muted">· ${en?'hire choice':'choix à l’embauche'}</small>`:''}${e.dpOwn?` <small class="muted">· ${en?'own weapon':'arme propre'}</small>`:''}</span>${prof}${e.dpOwn&&e.rulesText?`<small class="dp-own-text">${linkGlossaryInHtml(customTextMarkup(String(e.rulesText)),e.name)}</small>`:''}</div>`}
+// An own weapon's traits (Rending…) written out, so players read what they do.
+function npcTraitRulesMarkup(pr){const t=Array.isArray(pr?.traits)?pr.traits:String(pr?.traits||'').split(/[,;]/);const parts=[];
+ t.map(x=>String(x).trim()).filter(x=>x&&x!=='-'&&x!=='—').forEach(n=>{const k=n.replace(/\(.*\)/,'').trim();const r=k&&referenceFind('traits',k);if(!r)return;const ov=ruleMechanicsText(referenceOverrideSectionId('traits',r.id),0);const txt=String(ov!=null?ov:r.text||'').trim();if(txt)parts.push(`<div class="npc-w-rule"><b>${esc(r.name)}</b> — ${linkGlossaryInHtml(customTextMarkup(txt),r.name)}</div>`)});
+ return parts.length?`<div class="npc-w-rules">${parts.join('')}</div>`:''}
+function hsGearRowMarkup(e){const en=siteLanguage==='en';const pr=e.profile&&(e.profile.range||e.profile.strength)?e.profile:null;const prof=pr?`<div class="equipped-inline-profile"><span>${en?'Range':'Portée'} <b>${esc(pr.range||'—')}</b></span><span>Str <b>${esc(pr.strength||'—')}</b></span><span>Ap <b>${esc(pr.ap||'—')}</b></span><span>D <b>${esc(pr.damage||'—')}</b></span>${pr.traits?`<span>${refTraitList(pr.traits)}</span>`:''}</div>`:'';return `<div class="hs-gear-row-item"><span><b>${e.dpOwn?'★ '+esc(e.name):refLink('equipment',e.name,e.name)}</b>${e.hsChoice?` <small class="muted">· ${en?'hire choice':'choix à l’embauche'}</small>`:''}${e.dpOwn?` <small class="muted">· ${en?'own weapon':'arme propre'}</small>`:''}</span>${prof}${e.dpOwn&&e.rulesText?`<small class="dp-own-text">${linkGlossaryInHtml(customTextMarkup(String(e.rulesText)),e.name)}</small>`:''}${e.dpOwn?npcTraitRulesMarkup(pr):''}</div>`}
 // V-HSRULESGEAR: Rules page block — what the character starts with: fixed
 // items, own weapons (Dramatis Personae) and every hire choice with its options.
 function hsStartingGearMarkup(w){const en=siteLanguage==='en';
@@ -20246,10 +20250,13 @@ async function hazardLinkCreatedCreature(item){const p=hazardCreatureLinkPending
   let found=false;const ok=await saveCampaignDefinition(p.cid,def=>{const cd=ensureConditionsData(def);const h=cd.hazards.find(x=>String(x.roll)===p.roll);if(h){found=true;h.creatureId=item.customFighterId;h.creatureName=item.name}});
   if(ok&&!found){toast(en?'Creature saved. The hazard was not saved yet: pick the creature in the hazard editor.':'Créature enregistrée. Le danger n’était pas encore enregistré : choisis la créature dans l’éditeur du danger.');return false}
   if(ok){toast(en?`${item.name} is linked to the hazard. Publish it so every player sees it.`:`${item.name} est liée au danger. Publie-la pour que tous les joueurs la voient.`);try{openOfficializeItemPicker('fighters',item.customFighterId)}catch(e){}}return !!ok}
-function hazardCreatureMarkup(w){try{const en=siteLanguage==='en';const a=hiredSwordAsWarrior(w);const prof=Array.isArray(a.profile)?a.profile:[];
- const stats=P.map((label,i)=>`<div${i>=8?' class="mental-stat"':''}><span>${esc(label)}</span><b>${prof[i]??prof[8]??'—'}</b></div>`).join('')+`<div class="sv-stat"><span>Sv</span><b>${baseSaveFor(w,null)}</b></div>`;
- const weapons=dpOwnWeaponItems(w);const gear=(a.defaultEquipment||[]).map(n=>n?.name||n).filter(Boolean);const rules=(a.ruleNames||[]).filter(Boolean);
- return `<div class="hz-creature"><div class="hz-cr-head"><b>${esc(w.name)}</b><span class="role-badge role-npc">NPC</span></div><div class="statbar">${stats}</div>${weapons.length?`<div class="hz-cr-weapons">${weapons.map(e=>`<div class="hz-cr-weapon">${weaponProfileMarkup(e,a)}${npcWeaponRulesMarkup(e)}</div>`).join('')}</div>`:''}${gear.length?`<small>${en?'Equipment':'Équipement'}: ${gear.map(n=>refLink('equipment',n,n)).join(', ')}</small>`:''}${rules.length?`<div class="hz-rules">${rules.map(r=>`<span>${refLink('special',r,r)}</span>`).join('')}</div>`:''}${dramatisRulesMarkup(a)}</div>`}catch(e){return ''}}
+// V-HZNORMAL: a hazard / scenario NPC shows the same card as Rules ›
+// Neutral creatures (profile, special rules, lore, starting equipment, own
+// weapons with their rules, own rules), so players see everything it has.
+function neutralCreatureEntryMarkup(w,cls=''){const a=hiredSwordAsWarrior(w);const x=!String(a.rules||'').trim()&&(a.ruleNames||[]).length?{...a,rules:a.ruleNames.join(', ')}:a;
+ const pseudo={id:'hired-swords',displayName:'Hired Swords',warriors:[],equipment:[]};
+ return `<article class="hs-entry${isDramatis(x)?' dp':''}${cls?' '+cls:''}">${fighterRuleCardMarkup(x,pseudo)}<div class="hs-entry-body">${(isDramatis(x)||isNeutralCreature(x))&&String(x.dpLore||'').trim()?`<blockquote class="dp-lore">${customTextMarkup(String(x.dpLore))}</blockquote>`:''}${hsStartingGearMarkup(x)}${dramatisRulesMarkup(x)}</div></article>`}
+function hazardCreatureMarkup(w){try{return neutralCreatureEntryMarkup(w,'hz-npc-entry')}catch(e){return ''}}
 // V-SCNNPC: a scenario's NPC profiles. "all": every listed creature takes
 // part. "choose": the players pick ONE in Play Mode (kept in the game).
 function scenarioNpcEntries(s){const l=Array.isArray(s?.npcs?.list)?s.npcs.list:[];return l.map(x=>({x,w:hazardCreatureOf({creatureId:x.id,creatureName:x.name})})).filter(e=>e.w)}
@@ -20275,10 +20282,6 @@ let __saveCtx=null;
 function baseSaveFor(w,f){try{const gear=[...(w.defaultEquipment||[]).map(n=>hiredSwordGearItem(n?.name||n,{intrinsic:true})).filter(Boolean),...dpOwnWeaponItems(w)];const x={...w,equipmentSelected:gear};
  const fid=String(f?.id||'');__saveCtx={r:f?(fid.startsWith('custom-warband-')?{customWarbandId:fid.slice(15)}:{factionId:fid}):null};
  try{return armorSaveMarkup(x)}finally{__saveCtx=null}}catch(e){__saveCtx=null;return '—'}}
-// An NPC's own weapon: its unique rule text, then what each of its traits does.
-function npcWeaponRulesMarkup(e){const en=siteLanguage==='en';const parts=[];const t=String(e.rulesText||'').trim();if(t)parts.push(`<div class="npc-w-rule">${customTextMarkup(t)}</div>`);
- (Array.isArray(e.traits)?e.traits:[]).forEach(n=>{const k=String(n).replace(/\(.*\)/,'').trim();const r=k&&referenceFind('traits',k);if(!r)return;const ov=ruleMechanicsText(referenceOverrideSectionId('traits',r.id),0);const txt=String(ov!=null?ov:r.text||'').trim();if(txt)parts.push(`<div class="npc-w-rule"><b>${esc(r.name)}</b> — ${linkGlossaryInHtml(customTextMarkup(txt),r.name)}</div>`)});
- return parts.length?`<div class="npc-w-rules"><span class="micro-label">${en?'WEAPON RULES':'RÈGLES DE L’ARME'}</span>${parts.join('')}</div>`:''}
 
 // V-SCNACTIONS: Rules › 2.2.2b Objectives & Scenario Actions holds what many
 // scenarios share (Pick Up, Search, Loot, carrying, Heavy Load, Secured, Hold,
