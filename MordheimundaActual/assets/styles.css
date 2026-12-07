@@ -6772,3 +6772,29 @@ body:has(#fighterNav) #content{padding-bottom:72px}
 .hz-preset{background:var(--panel);border:1px solid var(--line,#3a3a3a);color:var(--muted);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;text-align:left}
 .hz-preset:hover{color:var(--text);border-color:var(--danger-border)}
 .hz-creature-actions{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+/* V-CHRONICLES: Campaign › Chronicles */
+.chr-head{display:flex;align-items:baseline;gap:8px}.chr-head h2{margin:0;font-family:Cinzel,serif}.chr-head small{margin-left:auto;color:var(--muted)}
+.chr-form{border:1px dashed var(--cc,#c9a646);border-radius:12px;padding:10px 12px;margin:10px 0;background:color-mix(in srgb,var(--cc,#c9a646) 7%,transparent)}
+.chr-form summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}.chr-form summary::-webkit-details-marker{display:none}
+.chr-admin{margin-left:auto;font-size:10.5px;color:var(--cc,#c9a646);border:1px solid var(--cc,#c9a646);border-radius:4px;padding:1px 5px}
+.chr-form[open] summary{margin-bottom:10px}
+.chr-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.chr-chips button{background:none;border:1px solid var(--line,#333);color:var(--muted);border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer}
+.chr-chips button.on{border-color:var(--cc,#c9a646);color:var(--cc,#c9a646)}
+.chr-line{position:relative;padding-left:20px;display:flex;flex-direction:column;gap:12px}
+.chr-line::before{content:"";position:absolute;left:6px;top:8px;bottom:0;width:2px;background:color-mix(in srgb,var(--cc,#c9a646) 25%,transparent)}
+.chr-act-group>summary{margin-left:-20px;font:700 12px Cinzel,serif;letter-spacing:.08em;color:var(--cc,#c9a646);cursor:pointer;list-style:none;padding:2px 0 8px}
+.chr-act-group>summary::-webkit-details-marker{display:none}.chr-act-group:not([open])>summary{color:var(--muted)}
+.chr-act-group>summary small{font:400 11px var(--font,inherit);letter-spacing:0;color:var(--muted)}
+.chr-act-group{display:flex;flex-direction:column;gap:10px}.chr-act-group[open]>.chr-card+.chr-card{margin-top:10px}
+.chr-card{position:relative;background:var(--panel);border:1px solid var(--line,#2a2a2a);border-left:3px solid var(--camp);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.chr-dot{position:absolute;left:-21px;top:12px;width:12px;height:12px;border-radius:50%;background:var(--camp);border:2px solid var(--bg,#0c0c0c)}
+.chr-meta{display:flex;gap:8px;font-size:11px;color:var(--muted)}.chr-date{margin-left:auto;white-space:nowrap}
+.chr-card h3{margin:0;font:700 16px/1.2 Cinzel,serif}
+.chr-text{font-family:'IM Fell English',Georgia,serif;font-style:italic;font-size:14.5px;line-height:1.5;color:var(--text);max-height:4.6em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 55%,transparent)}
+.chr-card.open .chr-text{max-height:none;-webkit-mask-image:none}.chr-text p{margin:0 0 8px}
+.chr-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11.5px}
+.chr-band{border:1.5px solid var(--camp);border-radius:999px;padding:2px 9px}.chr-vs{color:var(--muted)}
+.chr-more{margin-left:auto;background:none;border:0;color:var(--cc,#c9a646);cursor:pointer;font-size:12px}
+.chr-more-off,.chr-card.open .chr-more-on{display:none}.chr-card.open .chr-more-off{display:inline}
+.chr-act{background:none;border:1px solid var(--line,#333);border-radius:6px;color:var(--muted);cursor:pointer;padding:2px 7px}
