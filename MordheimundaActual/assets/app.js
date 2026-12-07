@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0936.0';
+const APP_BUILD='110.0937.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -20257,9 +20257,14 @@ async function hazardLinkCreatedCreature(item){const p=hazardCreatureLinkPending
 function hazardCreatureMarkup(w){try{const en=siteLanguage==='en';const a=hiredSwordAsWarrior(w);const prof=Array.isArray(a.profile)?a.profile:[];
  const stats=P.map((label,i)=>`<div${i>=8?' class="mental-stat"':''}><span>${esc(label)}</span><b>${prof[i]??prof[8]??'—'}</b></div>`).join('')+`<div class="sv-stat"><span>Sv</span><b>${baseSaveFor(w,null)}</b></div>`;
  const rules=[...new Set([...(a.ruleNames||[]),...String(a.rules||'').replace(/\.\s*$/,'').split(/,\s*/)].map(r=>String(r||'').trim()).filter(r=>r&&!/^race\s*\(/i.test(r)))];
- const weapons=[...(a.defaultEquipment||[]).map(n=>hiredSwordGearItem(n?.name||n,{intrinsic:true})).filter(e=>e?.profile&&(e.profile.range||e.profile.strength)),...dpOwnWeaponItems(w)];
+ const gear=(a.defaultEquipment||[]).map(n=>{const nm=n?.name||n;return hiredSwordGearItem(nm,{intrinsic:true})||{name:String(nm||''),unknown:true}}).filter(e=>e.name);
+ const isW=e=>!!(e.profile&&(e.profile.range||e.profile.strength));const isArm=e=>/armou?r|shield|buckler|helm|barding/i.test(String(e.unknown?e.name:equipmentCategory(e)+' '+e.name));
+ const weapons=[...gear.filter(isW),...dpOwnWeaponItems(w)];
+ // V-HZNATURAL: natural weapons / items without a weapon profile (or not in
+ // the equipment list) are still shown, by name with their rule text.
+ const others=gear.filter(e=>!isW(e)&&!isArm(e));
  const wRules=e=>{const t=String(e.dpOwn?e.rulesText||'':'').trim();return npcTraitRulesMarkup(e.profile,t?`<div class="npc-w-rule">${linkGlossaryInHtml(customTextMarkup(t),e.name)}</div>`:'')};
- return `<div class="hz-creature"><div class="hz-cr-head"><b>${esc(w.name)}</b><span class="role-badge role-npc">NPC</span></div><div class="statbar">${stats}</div>${rules.length?`<div class="hz-rules">${rules.map(r=>`<span>${refLink('special',r,r)}</span>`).join('')}</div>`:''}${dramatisRulesMarkup(a)}${weapons.length?`<div class="hz-cr-weapons"><span class="micro-label">${en?'WEAPONS':'ARMES'}</span>${weapons.map(e=>`<div class="hz-cr-weapon">${weaponProfileMarkup(e,a)}${wRules(e)}</div>`).join('')}</div>`:''}</div>`}catch(e){return ''}}
+ return `<div class="hz-creature"><div class="hz-cr-head"><b>${esc(w.name)}</b><span class="role-badge role-npc">NPC</span></div><div class="statbar">${stats}</div>${rules.length?`<div class="hz-rules">${rules.map(r=>`<span>${refLink('special',r,r)}</span>`).join('')}</div>`:''}${dramatisRulesMarkup(a)}${weapons.length||others.length?`<div class="hz-cr-weapons"><span class="micro-label">${en?'WEAPONS':'ARMES'}</span>${weapons.map(e=>`<div class="hz-cr-weapon">${weaponProfileMarkup(e,a)}${wRules(e)}</div>`).join('')}${others.map(e=>`<div class="hz-cr-weapon hz-cr-other"><b>${e.unknown?esc(e.name):refLink('equipment',e.name,e.name)}</b>${String(e.rulesText||'').trim()?`<div class="npc-w-rules"><div class="npc-w-rule">${linkGlossaryInHtml(customTextMarkup(String(e.rulesText)),e.name)}</div></div>`:''}</div>`).join('')}</div>`:''}</div>`}catch(e){return ''}}
 // V-SCNNPC: a scenario's NPC profiles. "all": every listed creature takes
 // part. "choose": the players pick ONE in Play Mode (kept in the game).
 function scenarioNpcEntries(s){const l=Array.isArray(s?.npcs?.list)?s.npcs.list:[];return l.map(x=>({x,w:hazardCreatureOf({creatureId:x.id,creatureName:x.name})})).filter(e=>e.w)}

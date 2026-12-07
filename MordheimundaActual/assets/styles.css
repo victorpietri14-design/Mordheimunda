@@ -6799,3 +6799,4 @@ body:has(#fighterNav) #content{padding-bottom:72px}
 .chr-more-off,.chr-card.open .chr-more-on{display:none}.chr-card.open .chr-more-off{display:inline}
 .chr-act{background:none;border:1px solid var(--line,#333);border-radius:6px;color:var(--muted);cursor:pointer;padding:2px 7px}
 
+.hz-cr-other{border:1px solid var(--line,#333);border-radius:8px;padding:8px 10px}
