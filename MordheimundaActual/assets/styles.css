@@ -4268,6 +4268,11 @@ a.home-spot-cover:focus-visible,a.home-side-cover:focus-visible{outline:2px soli
 .hub-table td b{color:var(--text);font-family:'Cinzel',serif}
 .hub-table td small{display:block;color:var(--muted3);font-size:11px}
 .hub-table tr.mine td{background:var(--chip-bg)}
+.hub-table tr.camp-row td{background:color-mix(in srgb,var(--campc) 20%,var(--panel,transparent))}
+.hub-table tr.camp-row td:first-child{box-shadow:inset 4px 0 0 var(--campc)}
+.hub-table tr.camp-row.mine td{background:color-mix(in srgb,var(--campc) 32%,var(--panel,transparent))}
+.campaign-member.camp-row{background:color-mix(in srgb,var(--campc) 20%,var(--panel,transparent));box-shadow:inset 4px 0 0 var(--campc)}
+.hub-table .camp-tag{color:var(--campc);font-weight:700;filter:brightness(1.25)}
 .hub-pos{font-family:'IBM Plex Mono',monospace}.hub-pos.first{color:#f2c94c}
 .hub-val{color:var(--text);font-weight:700}
 .hub-stock{font-family:'IBM Plex Mono',monospace;color:var(--text)}.hub-stock.out{color:var(--danger)}

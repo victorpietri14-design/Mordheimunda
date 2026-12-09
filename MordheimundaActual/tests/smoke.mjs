@@ -2224,7 +2224,7 @@ await test('[desktop] campaign camps: fixed/neutral camp, story points with swee
     await openCampsEditor('c-camps');const ed=!!document.querySelector('#campsEd input[type=color]');campsEdClose();
     delete raw.campaignId;delete raw.campaignCamp;delete raw.storyPaid;raw.gold=g0;campaignDetailCache.delete('c-camps');campaignBattlesCache.delete('c-camps');hubBattleDraft=null;save(true);
     return {neutralBefore:neutralBefore==='',neutralAfter:neutralAfter==='b',fixed:fixed==='a',bal:bal.b===7&&bal.a===0,paid:g1-g0===100&&g2===g1,
-      story:/Long ago/.test(story)&&/Camp A/.test(story)&&/class="camp-band neutral"/.test(story)&&/Other/.test(story)&&!/camp-facs">[^<]*Zz/.test(story),balance:/7 pts/.test(balance)&&/IN PROGRESS/.test(balance),
+      story:/Long ago/.test(story)&&/Camp A/.test(story)&&!/class="camp-band neutral"/.test(story)&&/Other/.test(story)&&!/camp-facs">[^<]*Zz/.test(story),balance:/7 pts/.test(balance)&&/IN PROGRESS/.test(balance),
       form:/Vial/.test(form)&&/type="number"/.test(form),zones:/zone-locked/.test(map)&&/zone-active/.test(map)&&/\?\?\?/.test(map),ed}});
   expect(Object.values(out).every(Boolean),'camps: '+JSON.stringify(out));
 });
@@ -2385,6 +2385,18 @@ await test('[desktop] warband story: Story tab, public copy capped, Campaign ›
   expect(out.groups.length===2&&/Clan/.test(out.groups[0])&&out.cards===3&&out.rec,'bands tab: '+JSON.stringify(out));
   expect(out.read===(out.admin?2:1),'hidden story: '+JSON.stringify(out));
   expect(out.ps.join('|')==='La panthère avançait sans un bruit.|Ah.|Hum.'&&out.toc===2,'story reading: '+JSON.stringify(out));
+});
+await test('[desktop] camps: standings rows take the joined camp colour, Warbands tab groups by joined camp',null,async page=>{
+  await seed(page);
+  const out=await page.evaluate(()=>{const c={id:'c-stc',name:'S',status:'published',members:[{rosterId:'sA',rosterName:'Jade Blood',faction:'X',stats:{camp:'k1',campNeutral:true,rating:100}},{rosterId:'sB',rosterName:'Black Fangs',faction:'Y',stats:{camp:'k2',rating:90}},{rosterId:'sC',rosterName:'Lone Wolves',faction:'Z',stats:{campNeutral:true,rating:80}}],
+      definition:{camps:{on:true,list:[{id:'k1',name:'Forest',color:'#5fae74'},{id:'k2',name:'Clan',color:'#c9a646'}]}}};
+    campaignDetailCache.set('c-stc',c);campaignBattlesCache.set('c-stc',[]);
+    const d=document.createElement('div');d.innerHTML=hubOverviewMarkup(c);const rows=[...d.querySelectorAll('.hub-table tr.camp-row')].map(x=>x.getAttribute('style')||'');
+    hubBandFilter='all';hubBandRead=null;const b=document.createElement('div');b.innerHTML=hubBandsMarkup(c);
+    const grp=[...b.querySelectorAll('.hb-group')].map(g=>g.querySelector('summary').textContent.replace(/\s+/g,' ').trim()+':'+[...g.querySelectorAll('.hb-name')].map(x=>x.textContent).join(','));
+    campaignDetailCache.delete('c-stc');campaignBattlesCache.delete('c-stc');return {rows,grp,tag:/camp-tag">Forest/.test(d.innerHTML)}});
+  expect(out.rows.length===2&&out.rows.some(x=>/#5fae74/.test(x))&&out.rows.some(x=>/#c9a646/.test(x))&&out.tag,'standings camp rows: '+JSON.stringify(out));
+  expect(out.grp.some(g=>/^Forest/.test(g)&&/Jade Blood/.test(g))&&out.grp.some(g=>/Neutr/.test(g)&&/Lone Wolves/.test(g)&&!/Jade/.test(g)),'bands by joined camp: '+JSON.stringify(out.grp));
 });
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
