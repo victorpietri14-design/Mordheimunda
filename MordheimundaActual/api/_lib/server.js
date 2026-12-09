@@ -1556,7 +1556,7 @@ app.delete('/api/campaigns/:id/battles/:bid',requireDb,requireSameOrigin,auth,as
 });
 // Updates the public line of the player's own entry (name, rating…).
 app.put('/api/campaigns/:id/entry',requireDb,requireSameOrigin,auth,async(req,res,next)=>{
-  try{const rosterId=String(req.body?.rosterId||'');const stats=req.body?.stats&&typeof req.body.stats==='object'?req.body.stats:{};if(Buffer.byteLength(JSON.stringify(stats))>20000)return res.status(413).json({error:'DATA_TOO_LARGE'});
+  try{const rosterId=String(req.body?.rosterId||'');const stats=req.body?.stats&&typeof req.body.stats==='object'?req.body.stats:{};if(Buffer.byteLength(JSON.stringify(stats))>64000)return res.status(413).json({error:'DATA_TOO_LARGE'});
     const q=await pool.query('UPDATE campaign_members SET roster_name=COALESCE($4,roster_name),stats=$5 WHERE campaign_id=$1 AND roster_id=$2 AND user_id=$3 RETURNING roster_id',[req.params.id,rosterId,req.user.user_id,req.body?.rosterName?String(req.body.rosterName).slice(0,80):null,JSON.stringify(stats)]);res.json({ok:true,updated:q.rowCount})}catch(e){next(e)}
 });
 app.get('/api/admin/campaigns',requireDb,auth,requireAdmin,async(req,res,next)=>{
