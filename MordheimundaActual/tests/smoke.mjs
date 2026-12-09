@@ -2368,6 +2368,24 @@ await test('[desktop] hazard NPC card keeps natural weapons that have no weapon 
     return {fangs:/Venom Fangs Q/.test(html),sword:/hz-cr-weapon"><div/.test(html)||/Sword/.test(html),armour:!/>Light Armour</i.test(html)}});
   expect(out.fangs&&out.sword&&out.armour,'natural weapon: '+JSON.stringify(out));
 });
+await test('[desktop] warband story: Story tab, public copy capped, Campaign › Warbands lists by camp and reads chapters',null,async page=>{
+  await seed(page);
+  const out=await page.evaluate(async()=>{const r=state.rosters[0];r.story={motto:'The jungle remembers.',chapters:[{id:'a',title:'Chronique',text:'La panthère avançait.\nDu moins, c’est ce qu’elle croyait.\n\nAh.'},{id:'b',title:'Two',text:'x'.repeat(20000)}]};
+    const pub=rosterStoryPublic(r);const len=storyLength(pub);
+    navigateApp(warbandPath(r.id));setGangTab('story');await new Promise(z=>setTimeout(z,300));
+    const tab=!!document.querySelector('.band-story-edit .bse-text')&&document.querySelectorAll('.bse-chapter').length===2;
+    const c={id:'c-hb',name:'C',members:[{rosterId:'o1',rosterName:'Les Couineurs Anonymes',faction:'Skaven',stats:{camp:'k1',rating:1180,story:{motto:'',chapters:[{title:'Chronique',text:'La panthère avançait sans un bruit.\nAh.\nHum.'},{title:'II',text:'Suite.'}]}}},{rosterId:'o2',rosterName:'Garde',faction:'Elves',stats:{camp:'k2'}},{rosterId:'o3',rosterName:'Hidden',stats:{camp:'k1',story:{motto:'Secret',chapters:[{title:'',text:'secret'}]}}}],
+      definition:{hiddenStories:['o3'],camps:{on:true,list:[{id:'k1',name:'Clan',color:'#c9a646'},{id:'k2',name:'Forest',color:'#5fae74'}]}}};
+    campaignDetailCache.set('c-hb',c);campaignBattlesCache.set('c-hb',[{id:'b',status:'confirmed',sides:[{rosterId:'o1',result:'win'},{rosterId:'o2',result:'loss'}]}]);
+    hubBandFilter='all';hubBandRead=null;const d=new DOMParser().parseFromString(hubBandsMarkup(c),'text/html');
+    const groups=[...d.querySelectorAll('.hb-group>summary')].map(x=>x.textContent.trim());const cards=d.querySelectorAll('.hb-card').length;const read=d.querySelectorAll('.hb-read').length;const rec=/1V 0N 0D|1W 0D 0L/.test(d.body.textContent);
+    hubBandRead='o1';hubBandChapter=0;const rd=new DOMParser().parseFromString(hubBandsMarkup(c),'text/html');const ps=[...rd.querySelectorAll('.hb-story-text p')].map(x=>x.textContent);const toc=rd.querySelectorAll('.hb-toc button').length;hubBandRead=null;
+    return {len,motto:pub.motto,tab,groups,cards,read,rec,ps,toc,admin:isAdminEditUI()}});
+  expect(out.len<=15000&&out.motto==='The jungle remembers.'&&out.tab,'story edit/public: '+JSON.stringify(out));
+  expect(out.groups.length===2&&/Clan/.test(out.groups[0])&&out.cards===3&&out.rec,'bands tab: '+JSON.stringify(out));
+  expect(out.read===(out.admin?2:1),'hidden story: '+JSON.stringify(out));
+  expect(out.ps.join('|')==='La panthère avançait sans un bruit.|Ah.|Hum.'&&out.toc===2,'story reading: '+JSON.stringify(out));
+});
 await test('[desktop] site search covers Dramatis Personae, scenario text, campaign pages, pages and custom content',null,async page=>{
   const out=await page.evaluate(()=>{
     state.customFighters=[{customFighterId:'dp-s',name:'Zorvak the Unbound',type:'Hired Sword',hiredSword:true,dramatis:true,cost:80,upkeep:0,max:1,profile:[5,4,4,4,3,2,4,1,8,7,7,7],ruleNames:[],skillAccess:{},magicAccess:{},defaultEquipment:[],hsChoices:[],hsFactions:[],hsExcluded:[],dpRules:[{name:'Gloomwalker',text:'Ignores difficult ground.'}]}];
