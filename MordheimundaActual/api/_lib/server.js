@@ -393,9 +393,11 @@ app.get('/api/health',async(_req,res)=>{
   // V-NOWAKE: monitors and crawlers call this often; checking the database
   // on each call kept it awake day and night. ?db=1 still checks it.
   if(_req.query.db!=='1')return res.json({ok:true,service:'mordheimunda-account-api',database:pool?'not-checked':false,email:!!config.smtpHost,version:config.appVersion});
-  let db=false;
-  if(pool){try{await pool.query('SELECT 1');db=true}catch{}}
-  res.status(db||!pool?200:503).json({ok:!!(db||!pool),service:'mordheimunda-account-api',database:db,email:!!config.smtpHost,version:config.appVersion});
+  // V-HEALTHCAUSE: on failure, say WHY (a short code, never the address or
+  // password) so the owner can tell a wrong password from a wrong host.
+  let db=false,dbError=null;
+  if(pool){try{await pool.query('SELECT 1');db=true}catch(e){const c=String(e?.code||'');dbError=c==='28P01'?'PASSWORD_REJECTED':c==='3D000'?'DATABASE_NOT_FOUND':c==='28000'?'ROLE_REJECTED':c==='ENOTFOUND'||c==='EAI_AGAIN'?'HOST_NOT_FOUND':c==='ECONNREFUSED'?'CONNECTION_REFUSED':/timeout/i.test(String(e?.message||''))||c==='ETIMEDOUT'?'TIMEOUT':/password|SASL|SCRAM/i.test(String(e?.message||''))?'PASSWORD_REJECTED':/ssl|tls|certificate/i.test(String(e?.message||''))?'SSL_ERROR':c?('PG_'+c.replace(/[^A-Z0-9_]/gi,'').slice(0,12)):'UNKNOWN'}}
+  res.status(db||!pool?200:503).json({ok:!!(db||!pool),service:'mordheimunda-account-api',database:db,...(dbError?{dbError}:{}),...(!pool?{dbError:'DATABASE_URL_MISSING'}:{}),email:!!config.smtpHost,version:config.appVersion});
 });
 
 app.post('/api/auth/register',requireDb,requireSameOrigin,async(req,res,next)=>{
