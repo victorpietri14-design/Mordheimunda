@@ -1,7 +1,7 @@
 // Keep this in sync with index.html's app.js?v= query string on every
 // deploy. Shown in the account diagnostics panel so a stale service worker
 // or browser cache is visible at a glance instead of a guess.
-const APP_BUILD='110.0938.0';
+const APP_BUILD='110.0939.0';
 const D=window.NECROHEIM_CATALOG;
 const KEY='necroheim_roster_v4';
 let state=window.MordheimundaStorage.load();
@@ -2232,6 +2232,9 @@ async function flushAdminForeignSave(){
     if(adminViewingUserId!==userId)return;
     const res=await window.MordheimundaAPI.adminSupportSaveData(userId,state,adminViewingRevision);
     if(adminViewingUserId===userId)adminViewingRevision=res.revision;
+    // The server copied this player's warband stories into their campaign entries:
+    // refetch campaign details next time a hub is opened so the admin sees them.
+    try{campaignDetailFresh.clear();campaignListStale=true}catch(e){}
     adminForeignRetryAttempt=0;adminForeignSaveAgain=false;
   }catch(e){
     console.warn('Admin foreign save failed',e);
@@ -2305,6 +2308,7 @@ function exitAdminForeignSession(){
   state=adminOwnStateSnapshot||window.MordheimundaStorage.load();
   adminOwnStateSnapshot=null;
   adminViewingUserId=null;adminViewingUserInfo=null;adminViewingRevision=null;
+  try{campaignDetailFresh.clear();campaignListStale=true}catch(e){}
   if(cloudIsSignedIn())startCloudPolling();
   navigateApp('/account');
 }
