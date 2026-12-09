@@ -2755,6 +2755,14 @@ app.get('/api/admin/support/:userId',requireDb,auth,requireAdmin,trafficGuard,as
 // this returns 409 so the admin reloads the latest copy before overwriting
 // anything). Every write is logged the same way a read is, but as its own
 // 'edit' action, so the consulted player can tell a lookup from a change.
+// Same shape and cap as rosterStoryPublic() in assets/app.js.
+const STORY_MAX=15000;
+function publicStoryOf(r){const st=r?.story&&typeof r.story==='object'?r.story:null;if(!st)return null;const motto=String(st.motto||'');let left=STORY_MAX-motto.length;const ch=[];
+  for(const x of Array.isArray(st.chapters)?st.chapters:[]){if(!x||typeof x!=='object')continue;if(left<=0)break;const title=String(x.title||'').slice(0,120);const text=String(x.text||'').slice(0,Math.max(0,left-title.length));left-=title.length+text.length;if(title||text.trim())ch.push({title,text})}
+  return motto.trim()||ch.length?{motto:motto.slice(0,200),chapters:ch}:null}
+async function syncStoriesToCampaigns(userId,data){const rosters=Array.isArray(data?.rosters)?data.rosters:[];
+  for(const r of rosters){if(!r||typeof r!=='object'||!r.id||!('story' in r))continue;const st=publicStoryOf(r);
+    await pool.query(st?`UPDATE campaign_members SET stats=COALESCE(stats,'{}'::jsonb)||jsonb_build_object('story',$1::jsonb) WHERE roster_id=$2 AND user_id=$3`:`UPDATE campaign_members SET stats=COALESCE(stats,'{}'::jsonb)-'story' WHERE roster_id=$2 AND user_id=$3 AND $1::text IS NULL`,[st?JSON.stringify(st):null,String(r.id),userId])}}
 app.put('/api/admin/support/:userId/data',requireDb,requireSameOrigin,auth,requireAdmin,trafficGuard,async(req,res,next)=>{
   const data=req.body?.data;if(!data||typeof data!=='object'||Array.isArray(data))return res.status(400).json({error:'INVALID_DATA'});
   const payload=JSON.stringify(data);if(Buffer.byteLength(payload)>5*1024*1024)return res.status(413).json({error:'DATA_TOO_LARGE'});
@@ -2768,6 +2776,10 @@ app.put('/api/admin/support/:userId/data',requireDb,requireSameOrigin,auth,requi
       :(await snapshotUserData(req.params.userId),await pool.query(`UPDATE user_data SET payload=$1,schema_version=4,revision=revision+1,updated_at=NOW() WHERE user_id=$2 AND revision=$3 RETURNING revision::int AS revision,updated_at`,[payload,req.params.userId,expectedRevision]));
     if(!q.rows[0])return res.status(409).json({error:'DATA_CONFLICT'});
     await noteBuild(req,req.params.userId);
+    // V-STORYSUPPORT: an admin editing a player's warband (support) can't
+    // push that player's campaign entry from the browser (it is sent as the
+    // admin), so the warband's public story is copied to its campaigns here.
+    try{await syncStoriesToCampaigns(req.params.userId,data)}catch(e){}
     await pool.query('INSERT INTO admin_support_access_log(id,admin_id,target_user_id,action) VALUES($1,$2,$3,$4)',[crypto.randomUUID(),req.user.user_id,req.params.userId,'edit']);
     res.json({ok:true,revision:q.rows[0].revision,updatedAt:q.rows[0].updated_at});
   }catch(e){next(e)}
